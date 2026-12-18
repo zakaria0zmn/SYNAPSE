@@ -24,7 +24,7 @@ An isolated read-only OpenCode status adapter was verified as a development prev
 
 ## Gemini Web lab
 
-A separate disposable four-tool integration exercised discovery, OAuth sign-in, a ping, echo, counter read and counter increment, and automatic token refresh. A local MCP test of a broader workspace catalog was not a hosted Gemini test. Native image rendering, mobile behavior, and live workspace and owner compatibility were not qualified. Client disconnect did not cause server-side revocation in the recorded test; revoke access at the gateway when ending a hosted test.
+A separate disposable four-tool integration exercised discovery, OAuth sign-in, a ping, echo, counter read and counter increment, and automatic token refresh. A local MCP test of a broader workspace catalog was not a hosted Gemini test. This lab did not cover native image rendering, mobile behavior, or live workspace and owner compatibility. A later [Phase 11 qualification](GEMINI_COMPATIBILITY.md) records selected live web workspace calls and operator-reported Android results separately. Client disconnect did not cause server-side revocation in the recorded test; revoke access at the gateway when ending a hosted test.
 
 [Back to SYNAPSE](../README.md)
 
