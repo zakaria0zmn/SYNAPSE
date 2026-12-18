@@ -369,6 +369,8 @@ export const coreTools: ToolDef[] = [
         version: "0.1.0",
         principal: { sub: ctx.principal.sub, scopes: ctx.principal.scopes, kind: ctx.principal.kind },
         access_profile: owner ? "owner" : "workspace",
+        platform: process.platform,
+        exec_shell: ctx.config.exec.shell,
         default_cwd: owner ? ctx.config.defaultCwd : null,
         workspaces,
         shortcuts: owner ? workspaces.map((w) => ({ name: w.name, path: w.path })) : [],
@@ -376,7 +378,7 @@ export const coreTools: ToolDef[] = [
         jobs: jobStats,
         rules: owner
           ? [
-              "Owner profile: absolute paths on any drive are accepted; relative paths resolve against cwd, then a named shortcut, then default_cwd.",
+              "Owner profile: absolute host paths are accepted; relative paths resolve against cwd, then a named shortcut, then default_cwd.",
               "workspace is optional here and is only a shortcut root; readOnly/allowExec/denyPatterns are not enforced.",
               "Every result reports absolute_path so no path has to be guessed.",
               "exec returns a durable job id. Poll job_get with job_id and since_seq until status is terminal.",

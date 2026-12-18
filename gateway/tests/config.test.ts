@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { loadConfig, writeDefaultConfig } from "../src/config.ts";
+import { defaultExecShell } from "../src/util/exec-shell.ts";
 import { makeTempDir } from "./helpers.ts";
 
 describe("config", () => {
@@ -11,7 +12,7 @@ describe("config", () => {
     writeDefaultConfig(path, "secret-passphrase");
     const c = loadConfig(path);
     expect(c.publicUrl).toBe("http://127.0.0.1:8787");
-    expect(c.exec.shell).toBe("powershell");
+    expect(c.exec.shell).toBe(defaultExecShell());
     expect(c.exec.maxConcurrent).toBeGreaterThan(0);
     expect(c.workspaces.scratch?.path).toContain("scratch");
   });

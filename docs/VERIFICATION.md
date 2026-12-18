@@ -1,6 +1,6 @@
 # Recorded verification
 
-These are historical results from the tested private implementation, summarized without account, deployment, or fixture identifiers. They are not a fresh reproduction on the public lab edition or an inventory of every tool.
+These results describe the specific revisions and environments tested. Historical private results omit account, deployment, and fixture identifiers. No result here is an inventory of every working tool or a guarantee of a new deployment.
 
 ## Public lab clean run
 
@@ -27,6 +27,12 @@ An isolated read-only OpenCode status adapter was verified as a development prev
 A separate disposable four-tool integration exercised discovery, OAuth sign-in, a ping, echo, counter read and counter increment, and automatic token refresh. A local MCP test of a broader workspace catalog was not a hosted Gemini test. Native image rendering, mobile behavior, and live workspace and owner compatibility were not qualified. Client disconnect did not cause server-side revocation in the recorded test; revoke access at the gateway when ending a hosted test.
 
 [Back to SYNAPSE](../README.md)
+
+## Linux gateway command scope
+
+An isolated Debian 13 x86-64 run with Bun 1.4.0 used the Linux gateway's CLI, SQLite database and authenticated HTTP/MCP endpoint. The [Linux guide's first command](../gateway/docs/LINUX_SETUP.md#first-authenticated-command) produced the expected output and exit code in the disposable workspace under both Bash 5.2 and `/bin/sh` (dash). The gateway rejected an unauthenticated request, an exec call without its required scope and an exec call targeting a read-only workspace. `job_get` returned the saved output, a retry using the same idempotency key returned the same job ID, and a revoked grant was rejected. The runner then stopped and removed its disposable state.
+
+This check did not cover regular ChatGPT or Gemini on a Linux host, other Linux distributions or architectures, or Windows desktop or browser helpers.
 
 ## Source release checks
 

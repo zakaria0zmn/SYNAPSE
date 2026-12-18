@@ -13,6 +13,7 @@ import { shutdownSearches } from "./tools/search.ts";
 import { createApp } from "./http/app.ts";
 import { WorkflowEngine } from "./workflows/engine.ts";
 import { startVisualRuntime } from "./tools/visual.ts";
+import { linuxShellPath } from "./util/exec-shell.ts";
 import type { prepareLocalDeviceStartup } from "./devices/local-startup.ts";
 
 const VERSION = "0.1.0";
@@ -303,6 +304,9 @@ async function startGatewayWithDb(db: Database, config: BridgeConfig, latch: str
       await visualRuntime?.shutdownWatchdog();
       shutdownSearches(db);
       engine.shutdown();
+      if (process.platform === "linux" && !(await engine.waitUntilIdle(3000))) {
+        throw new Error("Timed out waiting for tracked Linux jobs to finish shutdown");
+      }
       if (fixture || localListener) closeDisposableGatewayDb(db);
       else db.close();
       if (fixtureCloseError !== undefined) throw fixtureCloseError;
@@ -517,6 +521,13 @@ async function cmdDoctor(argv: string[]): Promise<void> {
     db.close();
     return true;
   });
+  if (process.platform === "linux") {
+    const shell = config.exec.shell;
+    probe(`shell (${shell})`, () =>
+      shell === "bash" || shell === "sh" ? !!linuxShellPath(shell) : shell !== "cmd" && !!Bun.which(shell),
+      "Select an installed Linux shell (bash/sh), or explicitly configure pwsh if installed.",
+    );
+  }
   probe("cloudflared", () => {
     if (!Bun.which("cloudflared")) return false;
     const p = Bun.spawnSync({ cmd: ["cloudflared", "--version"], stdout: "ignore", stderr: "ignore" });

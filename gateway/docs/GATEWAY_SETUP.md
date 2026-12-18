@@ -1,6 +1,6 @@
 # Run the actual gateway locally
 
-These commands exercise the TypeScript/Bun gateway, not the separate Node.js stdio demo. Run them from the directory containing `bun.lock` and `src/cli.ts`. The gateway is designed for a standard Windows account. The restricted smoke uses loopback HTTP, Bun's SQLite library and a disposable directory; it doesn't need a Windows service, Docker, a paid account, a tunnel, a browser or a connected AI client.
+These commands exercise the TypeScript/Bun gateway, not the separate Node.js stdio demo. Run them from the directory containing `bun.lock` and `src/cli.ts`. Run the gateway under an ordinary [Windows](WINDOWS_PARITY.md) or [Linux](LINUX_SETUP.md) user account. The restricted smoke uses loopback HTTP, Bun's SQLite library and a disposable directory; it doesn't need a Windows service, Docker, a paid account, a tunnel, a browser or a connected AI client.
 
 ## First successful operation
 

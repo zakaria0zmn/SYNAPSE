@@ -2,15 +2,15 @@
 
 ## What the gateway does
 
-SYNAPSE lets a supported conversation work against an existing Windows development environment. A Git query can describe the actual worktree, including uncommitted changes. A build command uses that environment’s tools rather than a copy in a cloud runner. An artifact response can report a size or hash, or return just the requested content. Success depends on the client rendering or receiving the appropriate result, not merely on the gateway having produced it.
+SYNAPSE lets a supported conversation work against an existing Windows or Linux development environment. A Git query can describe the actual worktree, including uncommitted changes. A build command uses that environment’s tools rather than a copy in a cloud runner. An artifact response can report a size or hash, or return just the requested content. Success depends on the client rendering or receiving the appropriate result, not merely on the gateway having produced it.
 
 The [gateway source](../gateway/docs/GATEWAY_SETUP.md) runs the actual HTTP service. For a dependency-free source review, the repository also includes three focused excerpts: the [diagnostic summarizer](../src/projects/diagnostics.ts) preserves approximate parser semantics, the [visual-operation classification](../src/visual/classification.ts) distinguishes observation from changes that should not be repeated after an uncertain outcome, and the [image container checker](../src/visual/image-mime.ts) screens bytes separately from client rendering. The latter is a byte-level excerpt: it deliberately does not open files, resolve paths, or construct an MCP response.
 
 ## Architecture and trust boundaries
 
-The hosted ChatGPT route has its own build-time tool catalog. A gateway capability is not automatically available from that route. The hosted adapter authorizes the caller and forwards an allowed request; the Windows gateway checks its own authorization and request schema. Direct MCP is a separate route, not evidence that a particular MCP client is qualified.
+The hosted ChatGPT route has its own build-time tool catalog. A gateway capability is not automatically available from that route. The hosted adapter authorizes the caller and forwards an allowed request; the gateway checks its own authorization and request schema. Direct MCP is a separate route, not evidence that a particular MCP client is qualified.
 
-Commands run with the permissions of the Windows account running the gateway. Owner mode is not operating-system isolation. Named workspaces are shortcuts in owner mode, not confinement. Repository access and access to the laptop are separate. No deployed endpoint or gateway credential is included here. Receipt sizes, image integrity and test revisions are not a live availability signal.
+Commands run with the permissions of the OS account running the gateway. Owner mode is not operating-system isolation. Named workspaces are shortcuts in owner mode, not confinement. Repository access and access to the laptop are separate. No deployed endpoint or gateway credential is included here. Receipt sizes, image integrity and test revisions are not a live availability signal.
 
 ## Recovery under uncertainty
 

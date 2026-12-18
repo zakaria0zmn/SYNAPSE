@@ -1,10 +1,11 @@
 import type { Database } from "bun:sqlite";
 import { join } from "node:path";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import type { BridgeConfig } from "../config.ts";
 import { appendAudit, claimKv, getKv, setKv } from "../db.ts";
 import { createHash } from "node:crypto";
 import { goalAllowsJob } from "./goal-state.ts";
+import { linuxShellPath } from "../util/exec-shell.ts";
 
 export type JobStatus =
   | "queued"
@@ -245,8 +246,25 @@ export function workflowJobOwner(db: Database, jobId: string): string | null {
   return marker.detail_json === JSON.stringify(expected) ? owner : null;
 }
 
+/** Linux-only identity for an explicitly created process-group/session leader. */
+function linuxGroupLeader(pid: number): string | undefined {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const fields = stat.slice(stat.lastIndexOf(")") + 1).trim().split(/\s+/);
+    if (fields[2] !== String(pid) || fields[3] !== String(pid) || !/^\d+$/.test(fields[19] ?? "")) return;
+    return fields[19];
+  } catch {
+    return undefined;
+  }
+}
+
 export class JobEngine {
   private running = new Set<string>();
+  private activeChildren = new Map<string, {
+    proc: ReturnType<typeof Bun.spawn>;
+    outputAbort: AbortController;
+    groupLeader?: string;
+  }>();
   private interactive = new Map<string, ProcessInputState>();
   private cancelled = new Set<string>();
   private waiters = new Map<string, Set<() => void>>();
@@ -606,7 +624,15 @@ export class JobEngine {
   private buildCommand(job: Job): string[] {
     if (job.kind === "agent") return [];
     const shell = this.config.exec.shell;
-    if (shell === "cmd") return [process.env.COMSPEC ?? "cmd.exe", "/d", "/s", "/c", job.command];
+    if (shell === "bash" || shell === "sh") {
+      const path = process.platform === "linux" ? linuxShellPath(shell) : undefined;
+      if (!path) throw new JobError(`Configured ${shell} is not available at a standard Linux path`, "shell_unavailable");
+      return shell === "bash" ? [path, "--noprofile", "--norc", "-s"] : [path, "-s"];
+    }
+    if (shell === "cmd") {
+      if (process.platform === "linux") throw new JobError("cmd is available only on Windows; select bash or sh", "shell_unavailable");
+      return [process.env.COMSPEC ?? "cmd.exe", "/d", "/s", "/c", job.command];
+    }
     const exe = shell === "pwsh" ? "pwsh" : "powershell";
     return [exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"];
   }
@@ -720,19 +746,53 @@ export class JobEngine {
     ]);
   }
 
-  private killTree(pid: number): void {
+  private stopProcess(jobId: string): void {
+    const child = this.activeChildren.get(jobId);
+    if (!child) return;
+    const { proc, outputAbort } = child;
     try {
-      if (process.platform === "win32") {
-        Bun.spawnSync(["taskkill", "/PID", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
-      } else {
-        process.kill(-pid, "SIGKILL");
+      if (process.platform === "linux") {
+        // Only signal the group when the leader's kernel start time, group,
+        // and session still match the process we spawned. After the leader
+        // disappears, abort output instead of guessing at a recycled group.
+        if (child.groupLeader && linuxGroupLeader(proc.pid) === child.groupLeader) {
+          process.kill(-proc.pid, "SIGKILL");
+        }
+      } else if (proc.exitCode === null && proc.signalCode === null) {
+        if (process.platform !== "win32" ||
+            Bun.spawnSync(["taskkill", "/PID", String(proc.pid), "/T", "/F"], {
+              stdout: "ignore", stderr: "ignore",
+            }).exitCode !== 0) {
+          proc.kill("SIGKILL");
+        }
       }
     } catch {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        /* already gone */
+      // A failed group signal is not permission to try a bare numeric PID.
+      if (process.platform !== "linux" && proc.exitCode === null && proc.signalCode === null) {
+        try { proc.kill("SIGKILL"); } catch { /* already gone */ }
       }
+    } finally {
+      // A process which deliberately left the Linux group might still hold a
+      // pipe open. Do not let it keep the gateway job or shutdown pending.
+      if (process.platform === "linux") outputAbort.abort();
+    }
+  }
+
+  private async waitForLinuxExit(proc: ReturnType<typeof Bun.spawn>, signal: AbortSignal): Promise<number | null> {
+    // Stop/timeout can no longer block the job on an unverifiable process.
+    // A null result means an exit status could not be collected.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let abort: () => void = () => {};
+    const abandon = new Promise<null>(resolve => {
+      abort = () => { timer = setTimeout(() => resolve(null), 500); };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    });
+    try {
+      return await Promise.race([proc.exited, abandon]);
+    } finally {
+      if (timer) clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
     }
   }
 
@@ -760,18 +820,31 @@ export class JobEngine {
         : job.kind === "interactive" ? this.interactiveArgv(job) : this.buildCommand(job);
       if (argv.length === 0) throw new JobError("empty command", "empty_command");
 
+      const env = JobEngine.childEnv(this.config.exec.env);
+      if (job.kind === "exec" && (this.config.exec.shell === "bash" || this.config.exec.shell === "sh")) {
+        // Do not run implicit shell startup files as part of a requested job.
+        delete env.BASH_ENV;
+        delete env.ENV;
+      }
+      const outputAbort = new AbortController();
       proc = Bun.spawn({
         cmd: argv,
         cwd: job.cwd,
-        env: JobEngine.childEnv(this.config.exec.env),
+        env,
+        detached: process.platform === "linux",
         stdin: job.kind === "agent" ? "ignore" : "pipe",
         stdout: "pipe",
         stderr: "pipe",
         windowsHide: true,
       });
+      this.activeChildren.set(job.id, {
+        proc,
+        outputAbort,
+        groupLeader: process.platform === "linux" ? linuxGroupLeader(proc.pid) : undefined,
+      });
       this.db.run("UPDATE jobs SET pid = ? WHERE id = ?", [proc.pid, job.id]);
       if (this.cancelled.has(job.id) || this.stopped) {
-        this.killTree(proc.pid);
+        this.stopProcess(job.id);
       }
 
       if (job.kind === "interactive") {
@@ -784,16 +857,18 @@ export class JobEngine {
 
       timer = setTimeout(() => {
         timeoutHit = true;
-        this.killTree(proc!.pid);
+        this.stopProcess(job.id);
       }, effectiveTimeout);
 
       const out = typeof proc.stdout === "object" && proc.stdout ? proc.stdout : null;
       const err = typeof proc.stderr === "object" && proc.stderr ? proc.stderr : null;
       await Promise.all([
-        out ? this.pipe(out, job, "stdout") : Promise.resolve(),
-        err ? this.pipe(err, job, "stderr") : Promise.resolve(),
+        out ? this.pipe(out, job, "stdout", outputAbort.signal) : Promise.resolve(),
+        err ? this.pipe(err, job, "stderr", outputAbort.signal) : Promise.resolve(),
       ]);
-      const code = await proc.exited;
+      const code = process.platform === "linux"
+        ? await this.waitForLinuxExit(proc, outputAbort.signal)
+        : await proc.exited;
       if (timer) clearTimeout(timer);
 
       const endedAt = Date.now();
@@ -821,7 +896,7 @@ export class JobEngine {
         ]);
       }
     } catch (error) {
-      if (proc && proc.exitCode === null) this.killTree(proc.pid);
+      if (proc) this.stopProcess(job.id);
       if (!proc && error instanceof Error && "code" in error && error.code === "recovery_requires_reconciliation") return;
       if (!this.cancelled.has(job.id) && !["cancelled", "interrupted"].includes(this.get(job.id)?.status ?? "")) {
         const message = error instanceof Error ? error.message : String(error);
@@ -834,6 +909,7 @@ export class JobEngine {
       }
     } finally {
       if (timer) clearTimeout(timer);
+      this.activeChildren.delete(job.id);
       this.interactive.delete(job.id);
       this.running.delete(job.id);
       this.cancelled.delete(job.id);
@@ -875,9 +951,14 @@ export class JobEngine {
     return [agent.command, ...agent.args.map((a) => a.replaceAll("{prompt}", () => prompt))];
   }
 
-  private async pipe(stream: ReadableStream<Uint8Array>, job: Job, kind: "stdout" | "stderr"): Promise<void> {
+  private async pipe(
+    stream: ReadableStream<Uint8Array>, job: Job, kind: "stdout" | "stderr", signal: AbortSignal,
+  ): Promise<void> {
     const reader = stream.getReader();
     const decoder = new TextDecoder();
+    const abortRead = () => { void reader.cancel().catch(() => {}); };
+    if (signal.aborted) abortRead();
+    else signal.addEventListener("abort", abortRead, { once: true });
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -890,6 +971,7 @@ export class JobEngine {
     } catch {
       /* stream closed */
     } finally {
+      signal.removeEventListener("abort", abortRead);
       reader.releaseLock();
     }
   }
@@ -965,7 +1047,7 @@ export class JobEngine {
       if (!this.running.has(id) && job.meta?.workflow_binding === 1) this.notifyCompletion(this.get(id)!);
     } else if (job.status === "running") {
       this.cancelled.add(id);
-      if (job.pid) this.killTree(job.pid);
+      this.stopProcess(id);
       this.db.run("UPDATE jobs SET status = 'cancelled', ended_at = ?, error = 'cancelled by request' WHERE id = ?", [
         Date.now(),
         id,
@@ -1046,10 +1128,14 @@ export class JobEngine {
 
   shutdown(): void {
     this.stopped = true;
-    for (const id of this.running) {
-      const job = this.get(id);
-      if (job?.pid) this.killTree(job.pid);
-    }
+    for (const id of this.activeChildren.keys()) this.stopProcess(id);
+  }
+
+  /** Wait for in-memory runners to settle before closing their database. */
+  async waitUntilIdle(timeoutMs: number): Promise<boolean> {
+    const deadline = performance.now() + timeoutMs;
+    while (this.running.size > 0 && performance.now() < deadline) await Bun.sleep(10);
+    return this.running.size === 0;
   }
 
   /** Local owner diagnostics only. Scheduler occupancy, not proof of OS liveness. */

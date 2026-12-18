@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
+import { defaultExecShell, EXEC_SHELLS } from "./util/exec-shell.ts";
 
 export const SCOPE_READ = "bridge.read";
 export const SCOPE_WRITE = "bridge.write";
@@ -52,7 +53,7 @@ const ConfigSchema = z.object({
   workspaces: z.record(z.string(), WorkspaceSchema).default({}),
   exec: z
     .object({
-      shell: z.enum(["powershell", "pwsh", "cmd"]).default("powershell"),
+      shell: z.enum(EXEC_SHELLS).default(defaultExecShell),
       maxTimeoutMs: z.number().int().positive().default(900_000),
       defaultTimeoutMs: z.number().int().positive().default(300_000),
       maxConcurrent: z.number().int().min(1).max(8).default(3),
@@ -181,7 +182,7 @@ export function writeDefaultConfig(
       },
     },
     exec: {
-      shell: "powershell",
+      shell: defaultExecShell(),
       maxTimeoutMs: 900_000,
       defaultTimeoutMs: 300_000,
       maxConcurrent: 3,

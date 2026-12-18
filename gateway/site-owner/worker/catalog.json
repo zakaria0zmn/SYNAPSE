@@ -425,7 +425,7 @@
   {
     "name": "exec",
     "title": "Run command",
-    "description": "Run a PowerShell (or configured shell) command as a durable background job. Returns immediately with a job id after wait_ms. Poll job_get for completion. Use idempotency_key so retries never run twice.",
+    "description": "Run a command with the configured shell as a durable background job. Returns immediately with a job id after wait_ms. Poll job_get for completion. Use idempotency_key so retries never run twice.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -444,7 +444,7 @@
           "type": "string"
         },
         "timeout_ms": {
-          "description": "Kill the process tree after this long.",
+          "description": "Stop the running job after this long.",
           "type": "integer",
           "minimum": 1000,
           "maximum": 900000
@@ -1795,7 +1795,7 @@
   {
     "name": "job_cancel",
     "title": "Cancel job",
-    "description": "Cancel a queued or running job, killing the whole process tree.",
+    "description": "Cancel a queued or running job. On Linux, stops processes in the job’s tracked process group.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -2185,7 +2185,7 @@
   {
     "name": "proc_kill",
     "title": "Kill process",
-    "description": "Terminate a process tree by pid. Requires confirm=true. System and gateway pids are refused.",
+    "description": "Windows only: terminate a process tree by pid. Requires confirm=true. System and gateway pids are refused.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -2217,7 +2217,7 @@
   {
     "name": "proc_list",
     "title": "List processes",
-    "description": "List Windows processes with pid, name, memory and start time, heaviest first.",
+    "description": "List processes with pid, name, memory and start time, heaviest first. Linux lists the gateway account's processes.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",

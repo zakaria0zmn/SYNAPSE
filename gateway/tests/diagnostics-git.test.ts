@@ -5,6 +5,7 @@ import { JobEngine } from "../src/jobs/engine.ts";
 import { buildRegistry, executeTool } from "../src/tools/index.ts";
 import type { ToolResult } from "../src/tools/types.ts";
 import { parseDiagnostics } from "../src/projects/diagnostics.ts";
+import { defaultExecShell } from "../src/util/exec-shell.ts";
 import { fullPrincipal, makeConfig, makeOwnerConfig, makeTempDir, memoryDb } from "./helpers.ts";
 
 function git(cwd: string, ...args: string[]) {
@@ -85,12 +86,13 @@ test("diagnostic parsers extract locations, codes, tests and warnings determinis
   expect(python.tests.failed).toBe(1);
 });
 
-test.skipIf(process.platform !== "win32")("diagnostics_run executes a registered Windows project command and retains evidence", async () => {
+test.skipIf(!["win32", "linux"].includes(process.platform))("diagnostics_run executes a registered project command and retains evidence", async () => {
   const root = makeTempDir("bridge-diagnostics-");
   const projectRoot = join(root, "fixture");
   mkdirSync(projectRoot, { recursive: true });
   fixture(projectRoot);
   const config = makeOwnerConfig(root);
+  config.exec.shell = defaultExecShell();
   const db = memoryDb();
   const engine = new JobEngine(db, config);
   const ctx = { db, config, engine };

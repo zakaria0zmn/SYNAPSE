@@ -17,7 +17,7 @@ export const execTools: ToolDef[] = [
     name: "exec",
     title: "Run command",
     description:
-      "Run a PowerShell (or configured shell) command as a durable background job. Returns immediately with a job id after wait_ms. Poll job_get for completion. Use idempotency_key so retries never run twice.",
+      "Run a command with the configured shell as a durable background job. Returns immediately with a job id after wait_ms. Poll job_get for completion. Use idempotency_key so retries never run twice.",
     scope: "exec",
     readOnly: false,
     destructive: true,
@@ -25,7 +25,7 @@ export const execTools: ToolDef[] = [
       workspace,
       command: z.string().min(1).describe("Command text passed to the shell's stdin."),
       cwd,
-      timeout_ms: z.number().int().min(1000).max(900_000).optional().describe("Kill the process tree after this long."),
+      timeout_ms: z.number().int().min(1000).max(900_000).optional().describe("Stop the running job after this long."),
       wait_ms: z.number().int().min(0).max(120_000).default(8000).describe("Block this long for completion before returning."),
       idempotency_key: z.string().min(8).max(200).optional().describe("Stable key; a retry with the same key returns the original job."),
     },
@@ -220,7 +220,7 @@ export const execTools: ToolDef[] = [
   {
     name: "job_cancel",
     title: "Cancel job",
-    description: "Cancel a queued or running job, killing the whole process tree.",
+    description: "Cancel a queued or running job. On Linux, stops processes in the job’s tracked process group.",
     scope: "exec",
     readOnly: false,
     destructive: true,
@@ -233,12 +233,40 @@ export const execTools: ToolDef[] = [
   {
     name: "proc_list",
     title: "List processes",
-    description: "List Windows processes with pid, name, memory and start time, heaviest first.",
+    description: "List processes with pid, name, memory and start time, heaviest first. Linux lists the gateway account's processes.",
     scope: "exec",
     readOnly: true,
     schema: { limit: z.number().int().min(1).max(200).default(40) },
     async handler(args, ctx) {
       const limit = Number(args.limit ?? 40);
+      if (process.platform === "linux") {
+        const ps = Bun.which("ps", { PATH: "/usr/bin:/bin" });
+        if (!ps) throw new ToolError("Linux proc_list requires ps from procps.", "proc_list_unavailable");
+        const proc = Bun.spawnSync({
+          cmd: [ps, "-u", String(process.geteuid!()), "-o", "pid=,rss=,etimes=,comm=", "--sort=-rss"],
+          stdout: "pipe",
+          stderr: "pipe",
+          env: { PATH: "/usr/bin:/bin", LC_ALL: "C" },
+          timeout: 20_000,
+        });
+        if (proc.exitCode !== 0) throw new ToolError("Linux proc_list failed; verify procps is installed.", "proc_list_failed");
+        const now = Date.now();
+        const list = [];
+        for (const line of proc.stdout.toString("utf8").split("\n")) {
+          const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line);
+          if (!match) continue;
+          const [, pid, rssKiB, elapsedSeconds, name] = match;
+          list.push({
+            Id: Number(pid),
+            ProcessName: name,
+            MB: Math.round(Number(rssKiB) / 1024 * 10) / 10,
+            StartTime: new Date(now - Number(elapsedSeconds) * 1000).toISOString(),
+          });
+          if (list.length >= limit) break;
+        }
+        return ok({ count: list.length, processes: list });
+      }
+      if (process.platform !== "win32") throw new ToolError("proc_list is supported on Windows and Linux.", "unsupported_platform");
       const script = `@(Get-Process | Sort-Object -Property WorkingSet64 -Descending | Select-Object -First ${limit} Id,ProcessName,@{n='MB';e={[math]::Round($_.WorkingSet64/1MB,1)}},StartTime) | ConvertTo-Json -Compress`;
       const proc = Bun.spawnSync({
         cmd: ["powershell", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
@@ -256,7 +284,7 @@ export const execTools: ToolDef[] = [
   {
     name: "proc_kill",
     title: "Kill process",
-    description: "Terminate a process tree by pid. Requires confirm=true. System and gateway pids are refused.",
+    description: "Windows only: terminate a process tree by pid. Requires confirm=true. System and gateway pids are refused.",
     scope: "exec",
     readOnly: false,
     destructive: true,
@@ -267,6 +295,7 @@ export const execTools: ToolDef[] = [
     async handler(args, ctx) {
       const pid = Number(args.pid);
       if (args.confirm !== true) throw new ToolError("confirm must be true", "confirmation_required");
+      if (process.platform !== "win32") throw new ToolError("proc_kill is Windows-only. Cancel Linux gateway jobs by job ID with job_cancel.", "unsupported_platform");
       if (pid <= 4) throw new ToolError("refusing to kill a system pid", "unsafe_pid");
       if (pid === process.pid || pid === process.ppid) throw new ToolError("refusing to kill the gateway", "unsafe_pid");
       const proc = Bun.spawnSync({ cmd: ["taskkill", "/PID", String(pid), "/T", "/F"], stdout: "pipe", stderr: "pipe", timeout: 15_000 });

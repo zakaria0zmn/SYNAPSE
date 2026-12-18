@@ -1,10 +1,10 @@
 # SYNAPSE
 
-SYNAPSE connects a supported AI conversation to development tools on your Windows machine. Ask the assistant to investigate a failing test, and it can inspect the existing checkout, make an authorized change, run the project’s tests, and return the results in the same conversation. The project, toolchain, and job records stay on the host; the client receives the results of the tool calls.
+SYNAPSE connects a supported AI conversation to development tools on your Windows or Linux machine. Ask the assistant to investigate a failing test, and it can inspect the existing checkout, make an authorized change, run the project’s tests, and return the results in the same conversation. The project, toolchain, and job records stay on the host; the client receives the results of the tool calls.
 
 Start with the four-tool [local demo](docs/QUICK_START.md), or run the [SYNAPSE gateway](gateway/docs/GATEWAY_SETUP.md) against a development workspace you own. This repo includes the gateway source, Windows helper sources, and the generic hosted adapter. It does not include a live service, credentials, or an existing installation.
 
-[Gateway setup](gateway/docs/GATEWAY_SETUP.md) · [Windows setup](gateway/docs/WINDOWS_PARITY.md) · [Tool catalog](gateway/docs/TOOL_CATALOG.md) · [Local demo](docs/QUICK_START.md)
+[Gateway setup](gateway/docs/GATEWAY_SETUP.md) · [Windows setup](gateway/docs/WINDOWS_PARITY.md) · [Linux setup](gateway/docs/LINUX_SETUP.md) · [Tool catalog](gateway/docs/TOOL_CATALOG.md) · [Local demo](docs/QUICK_START.md)
 
 ## What makes it different?
 
@@ -28,14 +28,14 @@ This is an illustrative workflow with fictional project data. Use the developmen
 
 ## How it works
 
-![The hosted adapter and direct MCP paths meet at the Windows gateway](docs/assets/exhibition/section.png)
+![The hosted adapter and direct MCP paths meet at the gateway](docs/assets/exhibition/section.png)
 
 1. A supported client sends a named tool call with structured arguments.
 2. The gateway validates the request and checks its permissions before selecting a local operation.
 3. The operation runs with the gateway account’s OS permissions; the client receives the result.
 4. For durable jobs, SQLite stores status, attempts, and output. A caller can look up the original job after a lost response. An interrupted job is not proof that an operation had no effects.
 
-The Windows gateway uses TypeScript, Bun, Hono, and the Model Context Protocol (MCP) SDK. A direct MCP client and a hosted adapter are separate integration paths. A hosted adapter can expose a different tool catalog from the gateway, and adding an operation to the gateway does not automatically make it available in a particular chat. [Architecture and trust boundaries](docs/ENGINEERING_NOTES.md)
+The gateway uses TypeScript, Bun, Hono, and the Model Context Protocol (MCP) SDK. A direct MCP client and a hosted adapter are separate integration paths. A hosted adapter can expose a different tool catalog from the gateway, and adding an operation to the gateway does not automatically make it available in a particular chat. [Architecture and trust boundaries](docs/ENGINEERING_NOTES.md)
 
 ### Access profiles
 
@@ -48,6 +48,7 @@ The hosted adapter adds five normal entries to the 73 gateway descriptors. [All 
 ## Clients and verification
 
 - **Regular ChatGPT with the Windows gateway:** Historical owner-only smoke tested file metadata and verified that an image preview rendered in the Windows and Android ChatGPT clients. This does not establish arbitrary browser or desktop interaction through ChatGPT.
+- **Linux:** The same gateway runs local development commands with Bash or `/bin/sh`. See [Linux setup](gateway/docs/LINUX_SETUP.md) for scope and the first authenticated command. Windows desktop capture and native visual workers are not ported.
 - **Gemini Web:** A separate lab test verified discovery, authentication, invocation of four disposable tools, and automatic token refresh. Full workspace and owner profiles, native image previews, and mobile operation are not qualified in Gemini.
 - **Existing coding-agent sessions:** An isolated read-only OpenCode status preview is in development. History, continuation, and interruption through regular ChatGPT are not qualified.
 

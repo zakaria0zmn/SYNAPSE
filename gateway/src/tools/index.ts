@@ -29,12 +29,12 @@ import { artifactTools } from "../artifacts/manifest.ts";
 import { workflowTools } from "./workflows.ts";
 import { visualTools } from "./visual.ts";
 
-export const MCP_INSTRUCTIONS = `Local Bridge exposes a Windows development machine.
+export const MCP_INSTRUCTIONS = `Local Bridge exposes an authorized Windows or Linux development machine.
 
 Start with bridge_info: it reports the active access_profile, the default cwd and
 the workspace shortcuts. In the "workspace" profile every path is relative to a
 named workspace and absolute paths are refused. In the "owner" profile absolute
-paths on any drive are accepted, workspace is an optional shortcut, and results
+host paths are accepted, workspace is an optional shortcut, and results
 report absolute_path so no path has to be guessed.
 
 exec is asynchronous: it returns a durable job id. Long commands (builds, tests)
