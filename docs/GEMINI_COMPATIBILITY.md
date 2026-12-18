@@ -21,4 +21,4 @@ These results come from a separate Phase 11 qualification gateway. They extend t
 
 `artifact_inspect` provides metadata and a bounded text preview for supported text files. It does not return native MCP image content for binary images. Source inspection showed that `visual_image_read` implements native MCP image output and is restricted to the owner profile. The separate ChatGPT preview adapter is not part of Gemini's direct MCP connection.
 
-This documentation update does not add runtime code or qualification tests. The results above were recorded during Phase 11, not rerun against a live service for publication.
+This documentation update does not add runtime code or qualification tests. The results above were recorded during Phase 11, not rerun against a live service for publication. [Phase 12](PHASE12_GEMINI_QUALIFICATION.md) adds a workspace image reader with a text fallback; it does not change these historical results.

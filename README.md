@@ -40,7 +40,7 @@ The gateway uses TypeScript, Bun, Hono, and the Model Context Protocol (MCP) SDK
 ### Access profiles
 
 - **Lab:** Four deliberately small tools: ping, echo, and reading or incrementing a disposable counter. Start here. It doesn’t grant access to your actual checkout.
-- **Workspace:** The gateway registers **50 tools** for scoped workspaces. Workspace policy controls writes and command execution.
+- **Workspace:** The gateway registers **51 tools** for scoped workspaces, including a read-only image tool. Workspace policy controls writes and command execution.
 - **Owner:** The gateway registers **73 tools** for the owner profile, under the OS account it runs as. This is not an OS sandbox. Never use owner mode as a first-run or public-demo configuration.
 
 The hosted adapter adds five normal entries to the 73 gateway descriptors. [All tool names and client differences](gateway/docs/TOOL_CATALOG.md). Repository access is not machine access. Local coding-agent delegation is an optional, separate capability: the gateway can route an authorized request to a configured CLI. Ordinary file, test, and artifact calls do not require a coding agent.
@@ -49,7 +49,7 @@ The hosted adapter adds five normal entries to the 73 gateway descriptors. [All 
 
 - **Regular ChatGPT with the Windows gateway:** Historical owner-only smoke tested file metadata and verified that an image preview rendered in the Windows and Android ChatGPT clients. This does not establish arbitrary browser or desktop interaction through ChatGPT.
 - **Linux:** The same gateway runs local development commands with Bash or `/bin/sh`. See [Linux setup](gateway/docs/LINUX_SETUP.md) for scope, the first authenticated command, and an optional login service. See also the [connector preflight](gateway/docs/LINUX_CONNECTOR_QUALIFICATION.md) and [Firefox image handoff](gateway/docs/LINUX_IMAGES.md). Windows desktop capture and native visual workers are not ported.
-- **Gemini:** Phase 11 verified all four lab tools and selected workspace tools on web. Android workspace checks were operator-reported. Inline workspace images and live owner-profile tools remain unqualified. See [Gemini verification](docs/GEMINI_COMPATIBILITY.md).
+- **Gemini:** Phase 11 verified all four lab tools and selected workspace tools on web. Android workspace checks were operator-reported. In [Phase 12](docs/PHASE12_GEMINI_QUALIFICATION.md), the operator saw text previews and image metadata on web and Android, but no inline image. Live Gemini owner-profile tools remain unqualified. See the [Phase 11 record](docs/GEMINI_COMPATIBILITY.md) for the original checks.
 - **Existing coding-agent sessions:** An isolated read-only OpenCode status preview is in development. History, continuation, and interruption through regular ChatGPT are not qualified.
 
 See [verification notes](docs/VERIFICATION.md) for test scope. The artwork explains the system; it is not execution evidence.

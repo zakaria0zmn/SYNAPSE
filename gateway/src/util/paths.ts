@@ -18,7 +18,7 @@ export class PathError extends Error {
 
 export type AccessMode = "workspace" | "owner";
 
-function within(root: string, target: string): boolean {
+export function within(root: string, target: string): boolean {
   const rel = relative(root, target);
   return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
 }

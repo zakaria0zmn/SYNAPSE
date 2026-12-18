@@ -45,7 +45,7 @@ This is the Site adapter route used in [recorded ChatGPT verification](VERIFICAT
 3. Continue to the consent page on **your own gateway origin**. Confirm the app and requested scopes before entering the gateway passphrase there. The consent page does not let you narrow the requested scopes; start with the lab or a read-only, execution-disabled scratch workspace, and cancel if you don't want the displayed grant. A read-only workspace limits project file changes, not every tool's effects. There is no Site token or Worker in this flow.
 4. In a new Gemini chat, type `@` and choose the connected app (it may display as **Local Bridge**). If asked, approve the read-only check. For the lab, ask it to call `ping` once and report `pong`. For a workspace, try the [first file check](#first-workspace-file-check).
 
-[Phase 11](GEMINI_COMPATIBILITY.md) records Gemini web calls on the lab and selected workspace tools, and operator-reported Android workspace results. Inline workspace images and live owner-profile operation were not established. If Gemini reuses a stale registration after you recreate the gateway database, remove and re-add the custom app rather than changing its authentication.
+[Phase 11](GEMINI_COMPATIBILITY.md) records Gemini web calls on the lab and selected workspace tools, and operator-reported Android workspace results. For a read-only example using a text file or image, see [Phase 12: workspace previews](PHASE12_GEMINI_QUALIFICATION.md). The operator saw text and image metadata, not an inline image; live owner-profile operation was not established. If Gemini reuses a stale registration after you recreate the gateway database, remove and re-add the custom app rather than changing its authentication.
 
 ## First workspace file check
 

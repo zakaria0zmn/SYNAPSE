@@ -154,6 +154,11 @@ function ascii(buffer: Buffer, offset: number, length: number): string {
   return buffer.subarray(offset, offset + length).toString("latin1");
 }
 
+function utf16Bom(sample: Buffer): "utf-16le" | "utf-16be" | null {
+  return startsWith(sample, [0xff, 0xfe]) ? "utf-16le"
+    : startsWith(sample, [0xfe, 0xff]) ? "utf-16be" : null;
+}
+
 function detectFormat(header: Buffer, filename: string): FormatEvidence {
   const ext = extensionOf(filename);
   const evidence: string[] = [];
@@ -209,6 +214,16 @@ function detectFormat(header: Buffer, filename: string): FormatEvidence {
   if (startsWith(header, [0x1a, 0x45, 0xdf, 0xa3])) {
     evidence.push("magic:EBML");
     return media("video/webm", "webm", 0.85);
+  }
+  // FF FE also matches the raw MPEG sync prefix. A BOM in a text file
+  // should take the text path; keep audio classification for MPEG files.
+  const bom = utf16Bom(header);
+  if (bom && [".txt", ".log", ".md", ".json", ".csv", ".tsv"].includes(ext)) {
+    evidence.push("encoding-bom:" + bom, "extension:" + ext);
+    if (ext === ".json") return media("application/json", "json", 0.65);
+    if (ext === ".csv") return media("text/csv", "csv", 0.65);
+    if (ext === ".md") return media("text/markdown", "markdown", 0.65);
+    return media("text/plain", "text", 0.65);
   }
   if (startsWith(header, "ID3") || (header.length >= 2 && header[0] === 0xff && (header[1]! & 0xe0) === 0xe0)) {
     evidence.push("magic:MPEG audio");
@@ -404,22 +419,24 @@ function parseElf(header: Buffer): Record<string, unknown> | null {
 
 function textDetails(sample: Buffer, filename: string, partial: boolean): { encoding: string; text: string; binary: boolean; json_valid?: boolean; delimiter?: string } {
   const ext = extensionOf(filename);
-  if (sample.includes(0)) return { encoding: "binary", text: "", binary: true };
-  let encoding = "utf-8";
+  const binary = { encoding: "binary", text: "", binary: true };
+  const utf16 = utf16Bom(sample);
+  let encoding = utf16 ?? "utf-8";
   let text: string;
-  try {
-    if (sample[0] === 0xff && sample[1] === 0xfe) {
-      encoding = "utf-16le"; text = new TextDecoder("utf-16le", { fatal: true }).decode(sample.subarray(2));
-    } else if (sample[0] === 0xfe && sample[1] === 0xff) {
-      encoding = "utf-16be"; text = new TextDecoder("utf-16be", { fatal: true }).decode(sample.subarray(2));
-    } else {
-      // A sampling cut may leave an unfinished code point. Ignore only that
-      // suffix; keep fatal validation for errors within the prefix and at EOF.
+  // An unfinished code point is allowed only at a sampling cut, never at EOF.
+  if (utf16) {
+    try {
+      text = new TextDecoder(utf16, { fatal: true }).decode(sample.subarray(2), { stream: partial });
+    } catch { return binary; }
+    if (text.includes("\0")) return binary;
+  } else {
+    if (sample.includes(0)) return binary;
+    try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(sample, { stream: partial });
+    } catch {
+      encoding = "windows-1252";
+      text = new TextDecoder("windows-1252").decode(sample);
     }
-  } catch {
-    encoding = "windows-1252";
-    text = new TextDecoder("windows-1252").decode(sample);
   }
   text = text.replace(/^\uFEFF/, "");
   const result: { encoding: string; text: string; binary: boolean; json_valid?: boolean; delimiter?: string } = { encoding, text, binary: false };
@@ -476,7 +493,10 @@ export async function inspectArtifact(
     const detected = detectFormat(header, basename(target.absolute));
     const warnings = [...detected.warnings];
     const filename = basename(target.absolute);
-    if (isSecretFile(filename)) warnings.push("secret-like filename; metadata or requested previews may contain sensitive data");
+    const suppressPreview = isSecretFile(filename) || target.display.split(/[\\/]/).some(isSecretFile)
+      || item.path.split(/[\\/]/).some(isSecretFile) || (options.cwd ?? "").split(/[\\/]/).some(isSecretFile)
+      || start.nlink > 1n;
+    if (suppressPreview) warnings.push("Text previews are withheld for protected paths or multiply-linked files");
     let extensionMismatch = false;
     // Decide extension mismatch after ZIP/Office refinement.
     let format = detected;
@@ -538,7 +558,7 @@ export async function inspectArtifact(
       sample = await readRange(handle, 0, Math.min(Math.max(TEXT_SAMPLE_BYTES, options.previewBytes), size), signal);
     }
     const text = textDetails(sample, basename(target.absolute), sample.length < size);
-    if (text.binary) warnings.push("content contains NUL bytes; text preview is unavailable");
+    if (text.binary) warnings.push("Binary or malformed text; text preview is unavailable");
     if (["json", "csv", "markdown", "text"].includes(detected.format)) {
       metadata.text = {
         encoding: text.encoding,
@@ -561,7 +581,9 @@ export async function inspectArtifact(
     if (signal.aborted) throw new ToolError("Artifact inspection deadline expired", "timeout");
     if (version !== versionOf(end as any)) throw new ToolError("File changed during inspection; no checksum is reported", "file_changed");
 
-    const previewText = options.previewBytes > 0 && !text.binary
+    const previewable = ["text", "json", "csv", "markdown", "empty"].includes(detected.format)
+      || (detected.format === "unknown" && text.encoding.startsWith("utf-16"));
+    const previewText = options.previewBytes > 0 && previewable && !text.binary && !suppressPreview
       ? truncateUtf8(text.text, options.previewBytes)
       : null;
     const mismatch = expected !== null && digest !== null && expected !== digest;
@@ -601,17 +623,21 @@ export async function inspectArtifact(
   }
 }
 
-function render(items: Array<{ path: string; ok: boolean; inspection?: ArtifactInspection; error?: ReturnType<typeof errorPayload> }>): string {
+function render(items: Array<{ path: string; ok: boolean; inspection?: ArtifactInspection; error?: ReturnType<typeof errorPayload> }>): { text: string; truncated: boolean } {
   const lines = items.map((item) => {
     if (!item.ok || !item.inspection) return `## ${item.path} [error: ${item.error?.code ?? "error"}] ${item.error?.message ?? "inspection failed"}`;
     const value = item.inspection;
     const sha = value.verification.sha256 ? `sha256=${value.verification.sha256.slice(0, 16)}…` : "sha256=not-computed";
     const match = value.verification.expected_sha256_match === null ? "" : value.verification.expected_sha256_match ? " MATCH" : " MISMATCH";
     const warning = value.warnings.length ? ` warnings=${value.warnings.length}` : "";
-    return `## ${value.path} | ${value.size} B | ${value.format.media_type} (${Math.round(value.format.confidence * 100)}%) | ${sha}${match} | version=${value.version_token.slice(0, 16)}…${warning}`;
+    const header = `## ${value.path} | ${value.size} B | ${value.format.media_type} (${Math.round(value.format.confidence * 100)}%) | ${sha}${match} | version=${value.version_token.slice(0, 16)}…${warning}`;
+    if (!value.preview) return header;
+    const trunc = value.preview.truncated ? ", truncated" : "";
+    return `${header}\n[untrusted text preview (${value.preview.bytes} B, ${value.preview.encoding}${trunc})]\n${value.preview.text}`;
   });
   let text = lines.join("\n");
-  if (Buffer.byteLength(text) > MAX_TEXT_BYTES) {
+  const truncated = Buffer.byteLength(text) > MAX_TEXT_BYTES;
+  if (truncated) {
     const kept: string[] = [];
     let used = 0;
     for (const line of lines) {
@@ -621,7 +647,7 @@ function render(items: Array<{ path: string; ok: boolean; inspection?: ArtifactI
     }
     text = kept.join("\n") + `\n[text truncated; ${items.length - kept.length} items omitted; structured results retain all items]`;
   }
-  return text;
+  return { text, truncated };
 }
 
 export const artifactInspectTool: ToolDef = {
@@ -712,8 +738,8 @@ export const artifactInspectTool: ToolDef = {
       elapsed_ms: Math.max(0, Math.round(performance.now() - (deadline - (args.timeout_ms as number)))),
       text_truncated: false,
     };
-    const text = render(ordered);
-    structured.text_truncated = text.includes("[text truncated;");
+    const { text, truncated } = render(ordered);
+    structured.text_truncated = truncated;
     return { text, structured, isError: okCount === 0 };
   },
 };

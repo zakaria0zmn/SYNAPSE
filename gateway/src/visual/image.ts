@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, open, realpath } from "node:fs/promises";
 import { basename } from "node:path";
+import { within } from "../util/paths.ts";
 import { isSecretFile } from "../projects/detect.ts";
 import { resolveToolTarget, ToolError, type ToolContext, type ToolResult } from "../tools/types.ts";
 
@@ -119,11 +120,14 @@ export async function readImageForMcp(ctx:ToolContext,path:string,options:ImageR
    if(s.manager.assertAuthorizedOpen)await s.manager.assertAuthorizedOpen(ctx,s.id,s.generation,"observe");
    else s.manager.assertOpen(ctx,s.id,s.generation,"observe");}};
  await admit();
- const target=resolveToolTarget(ctx,{path,...(options.workspace?{workspace:options.workspace}:{}),...(options.cwd?{cwd:options.cwd}:{})},{mustExist:true});
+ const target=resolveToolTarget(ctx,{path,...(options.workspace?{workspace:options.workspace}:{}),...(options.cwd?{cwd:options.cwd}:{})},{mustExist:false});
  const actual=await realpath(target.absolute);
+ if(!target.ownerAccess&&!within(target.root,actual))
+  throw new ToolError("Image must remain inside its workspace","path_not_allowed");
  // The shared matcher expects a filename, not an absolute path. Check the
  // requested leaf as well as its canonical target (which can differ for links).
- if ([path, target.absolute, actual].some(p => isSecretFile(basename(p)))) {
+ if ([path, target.absolute, actual].some(p => isSecretFile(basename(p))) ||
+     (!target.ownerAccess && [target.display, path, options.cwd ?? ""].some(p => p.split(/[\\/]/).some(isSecretFile)))) {
   throw new ToolError("Protected files cannot be returned as visual evidence", "protected_file");
  }
  const info=await lstat(target.absolute,{bigint:true});
@@ -155,9 +159,10 @@ export async function readImageForMcp(ctx:ToolContext,path:string,options:ImageR
  const mime=detectImageMime(bytes);
  if(!mime)throw new ToolError("Unsupported or malformed image; use a bounded PNG, JPEG, GIF or still WebP","unsupported_image_format");
  const sha256=createHash("sha256").update(bytes).digest("hex");
+ const text="image "+target.display+" "+mime+" "+bytes.length+" bytes sha256="+sha256;
  return {
-  text:"image "+target.display+" "+mime+" "+bytes.length+" bytes sha256="+sha256,
-  structured:{path:target.display,absolute_path:target.absolute,media_type:mime,bytes:bytes.length,sha256,untrusted:true,transport:"mcp_image_block"},
-  content:[{type:"image",data:bytes.toString("base64"),mimeType:mime}],
+  text,
+  structured:{path:target.display,...(target.ownerAccess?{absolute_path:target.absolute}:{}),media_type:mime,bytes:bytes.length,sha256,untrusted:true,transport:"mcp_image_block"},
+  content:[{type:"image",data:bytes.toString("base64"),mimeType:mime},{type:"text",text}],
  };
 }
