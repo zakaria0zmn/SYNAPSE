@@ -27,7 +27,7 @@ import { diagnosticsTools } from "./diagnostics.ts";
 import { artifactInspectTool } from "../artifacts/inspect.ts";
 import { artifactTools } from "../artifacts/manifest.ts";
 import { workflowTools } from "./workflows.ts";
-import { visualTools } from "./visual.ts";
+import { visualTools, workspaceImageReadTool } from "./visual.ts";
 
 export const MCP_INSTRUCTIONS = `Local Bridge exposes an authorized Windows or Linux development machine.
 
@@ -51,6 +51,7 @@ export function buildRegistry(config: BridgeConfig): Map<string, ToolDef> {
   }
   for (const t of [...coreTools, ...inspectTools, artifactInspectTool, ...artifactTools, ...projectTools, ...diagnosticsTools, ...execTools, ...agentTools, ...processTools, ...searchTools, ...binaryTools]) map.set(t.name, t);
   if (config.accessProfile === "owner") for (const t of [...gitTools, ...goalTools, ...pdfTools, ...pdfEditTools, ...workflowTools, ...visualTools]) map.set(t.name, t);
+  if (config.accessProfile === "workspace") map.set(workspaceImageReadTool.name, workspaceImageReadTool);
   return map;
 }
 

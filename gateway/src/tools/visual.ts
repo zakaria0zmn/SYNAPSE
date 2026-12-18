@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Database } from "bun:sqlite";
 import type { BridgeConfig } from "../config.ts";
 import type { AuthService } from "../auth/types.ts";
-import { fail, ok, ToolError, type ToolContext, type ToolDef } from "./types.ts";
+import { fail, ok, normalizeToolError, ToolError, type ToolContext, type ToolDef } from "./types.ts";
 import { VisualSessionManager, type VisualSessionStatus } from "../visual/sessions.ts";
 import { readImageForMcp } from "../visual/image.ts";
 import { classifyVisualOperation } from "../visual/classification.ts";
@@ -182,3 +182,31 @@ export const visualTools: ToolDef[] = [
     },
   },
 ];
+
+export const workspaceImageReadTool: ToolDef = {
+  name: "workspace_image_read",
+  title: "Read workspace image for native MCP transport",
+  description: "Read one bounded PNG, JPEG, GIF or WebP inside a named workspace as a native MCP image content block. Rejects absolute paths, escapes, SVG, protected files, linked files and oversized payloads.",
+  scope: "read",
+  readOnly: true,
+  schema: {
+    workspace: z.string().min(1).max(120),
+    cwd: z.string().min(1).max(4096).optional(),
+    path: z.string().min(1).max(4096),
+    max_bytes: z.number().int().min(1).max(4 * 1024 * 1024).default(2 * 1024 * 1024),
+  },
+  async handler(args, ctx) {
+    try {
+      return await readImageForMcp(ctx, args.path as string, {
+        maxBytes: args.max_bytes as number,
+        workspace: args.workspace as string,
+        cwd: args.cwd as string | undefined,
+      });
+    } catch (error) {
+      // Native filesystem errors often contain a full host path. Preserve their
+      // stable code, not the host-specific diagnostic, on this workspace route.
+      const { code } = normalizeToolError(error);
+      return fail("Workspace image could not be read", code);
+    }
+  },
+};

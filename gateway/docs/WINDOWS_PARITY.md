@@ -5,8 +5,8 @@ The gateway runs on your PC, under **your Windows account**. The four-tool lab p
 | What you run | What to expect |
 | --- | --- |
 | HTTP lab or standalone stdio demo | Four synthetic tools, not access to your files. |
-| Workspace gateway | 50 registered tools. Files are relative to named workspaces; most users should start here. |
-| Owner gateway | 73 registered tools: the workspace set plus 23 for Git, PDFs, goals, workflows and visual sessions. |
+| Workspace gateway | 51 registered tools, including `workspace_image_read`. Files are relative to named workspaces; most users should start here. |
+| Owner gateway | 73 registered tools: 50 shared with the workspace profile and 23 owner-only tools for Git, PDFs, goals, workflows and visual sessions. |
 | Private hosted owner adapter | 73 gateway descriptors plus 5 adapter descriptors by default (78). Adapter feature switches and the client's rendering support affect which can be used. The optional legacy file flag can add an extra descriptor; it is not needed for normal setup. |
 
 Tool registration, authorization, and machine prerequisites are separate. A read-only token can discover a broader catalog without being allowed to execute a write. See [the tool catalog](TOOL_CATALOG.md) for every name. The counts describe registered interfaces, not 78 operations verified on your PC.
