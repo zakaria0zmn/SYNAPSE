@@ -2,6 +2,8 @@
 
 SYNAPSE connects a supported AI conversation to development tools on your Windows machine. Ask the assistant to investigate a failing test, and it can inspect the existing checkout, make an authorized change, run the project’s tests, and return the results in the same conversation. The project, toolchain, and job records stay on the host; the client receives the results of the tool calls.
 
+This public repo ships a four-tool local lab, not the full Windows gateway.
+
 [Quick Start](docs/QUICK_START.md) · [How it works](#how-it-works) · [Clients and verification](#clients-and-verification)
 
 ## What makes it different?
