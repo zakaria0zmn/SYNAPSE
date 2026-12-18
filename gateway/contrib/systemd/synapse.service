@@ -1,0 +1,20 @@
+[Unit]
+Description=SYNAPSE local MCP gateway
+Documentation=https://github.com/zakaria0zmn/SYNAPSE/blob/main/gateway/docs/LINUX_SERVICE.md
+AssertUser=!root
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=exec
+WorkingDirectory=%D/synapse/gateway
+ExecStart=%h/.bun/bin/bun "%D/synapse/gateway/src/cli.ts" serve --loopback-only --config-only --config "%E/synapse/gateway.json"
+Restart=on-failure
+RestartSec=3s
+KillMode=mixed
+TimeoutStopSec=15s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

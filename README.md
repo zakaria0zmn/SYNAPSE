@@ -48,7 +48,7 @@ The hosted adapter adds five normal entries to the 73 gateway descriptors. [All 
 ## Clients and verification
 
 - **Regular ChatGPT with the Windows gateway:** Historical owner-only smoke tested file metadata and verified that an image preview rendered in the Windows and Android ChatGPT clients. This does not establish arbitrary browser or desktop interaction through ChatGPT.
-- **Linux:** The same gateway runs local development commands with Bash or `/bin/sh`. See [Linux setup](gateway/docs/LINUX_SETUP.md) for scope and the first authenticated command. Windows desktop capture and native visual workers are not ported.
+- **Linux:** The same gateway runs local development commands with Bash or `/bin/sh`. See [Linux setup](gateway/docs/LINUX_SETUP.md) for scope, the first authenticated command, and an optional login service. See also the [connector preflight](gateway/docs/LINUX_CONNECTOR_QUALIFICATION.md) and [Firefox image handoff](gateway/docs/LINUX_IMAGES.md). Windows desktop capture and native visual workers are not ported.
 - **Gemini Web:** A separate lab test verified discovery, authentication, invocation of four disposable tools, and automatic token refresh. Full workspace and owner profiles, native image previews, and mobile operation are not qualified in Gemini.
 - **Existing coding-agent sessions:** An isolated read-only OpenCode status preview is in development. History, continuation, and interruption through regular ChatGPT are not qualified.
 

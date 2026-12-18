@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, open, realpath } from "node:fs/promises";
+import { basename } from "node:path";
 import { isSecretFile } from "../projects/detect.ts";
 import { resolveToolTarget, ToolError, type ToolContext, type ToolResult } from "../tools/types.ts";
 
@@ -120,7 +121,11 @@ export async function readImageForMcp(ctx:ToolContext,path:string,options:ImageR
  await admit();
  const target=resolveToolTarget(ctx,{path,...(options.workspace?{workspace:options.workspace}:{}),...(options.cwd?{cwd:options.cwd}:{})},{mustExist:true});
  const actual=await realpath(target.absolute);
- if(isSecretFile(target.absolute)||isSecretFile(actual))throw new ToolError("Protected files cannot be returned as visual evidence","protected_file");
+ // The shared matcher expects a filename, not an absolute path. Check the
+ // requested leaf as well as its canonical target (which can differ for links).
+ if ([path, target.absolute, actual].some(p => isSecretFile(basename(p)))) {
+  throw new ToolError("Protected files cannot be returned as visual evidence", "protected_file");
+ }
  const info=await lstat(target.absolute,{bigint:true});
  if(!info.isFile()||info.isSymbolicLink()||info.nlink!==1n)throw new ToolError("Image path must be a regular unlinked file","unsupported_operation");
  const requested=options.maxBytes??DEFAULT_IMAGE_BYTES;

@@ -98,6 +98,12 @@ function localDeviceArguments(argv: string[]) {
 async function cmdServe(argv: string[]): Promise<void> {
   const localArgs = localDeviceArguments(argv);
   const { flags, positional } = parseFlags(argv);
+  const loopbackOnly = flags.has("loopback-only");
+  if (loopbackOnly && (flags.get("loopback-only") !== "true" || flags.get("config-only") !== "true" ||
+      !isAbsolute(flags.get("config") ?? "") || positional.length !== 0 ||
+      [...flags.keys()].some(key => !["loopback-only", "config-only", "config"].includes(key)))) {
+    throw new Error("Loopback-only startup needs --config-only and an explicit absolute config path");
+  }
   const path = resolvedConfigPath(flags);
   let preparedFixture: DisposableDeviceBoot | undefined;
   if (flags.has("qualify-device-fixture")) {
@@ -119,7 +125,22 @@ async function cmdServe(argv: string[]): Promise<void> {
   let fixture: DisposableDeviceListener | undefined;
   let local: LocalDeviceStartup | undefined, holdUntilExit = false;
   try {
-    const config = loadConfig(path, flags.has("config-only") ? {} : process.env);
+    let config: BridgeConfig;
+    try {
+      config = loadConfig(path, flags.has("config-only") ? {} : process.env);
+    } catch (error) {
+      // Service-manager diagnostics are shared with the journal. Do not emit malformed config text.
+      if (loopbackOnly) throw new Error("Could not load loopback service configuration");
+      throw error;
+    }
+    if (loopbackOnly) {
+      const origin = URL.parse(config.publicUrl);
+      const localOrigin = config.publicUrl === `http://127.0.0.1:${config.port}`;
+      const httpsOrigin = origin?.protocol === "https:" && config.publicUrl === origin.origin;
+      if (config.host !== "127.0.0.1" || !(localOrigin || httpsOrigin)) {
+        throw new Error("Loopback service requires host 127.0.0.1 and a matching local HTTP or bare HTTPS origin");
+      }
+    }
     const latch = ownerStopPath(path);
     if (existsSync(latch)) {
       log("serve.latched", "Gateway stays stopped until owner-resume is run on this configuration.");
@@ -135,7 +156,7 @@ async function cmdServe(argv: string[]): Promise<void> {
       const loader = await import("./devices/local-startup.ts");
       local = loader.prepareLocalDeviceStartup(config, localArgs.reviewPath, localArgs.sha, localArgs.paired);
     }
-    await startGateway(config, latch, fixture, local);
+    await startGateway(config, latch, fixture, local, loopbackOnly);
   } catch (error) {
     holdUntilExit = error instanceof DisposableGatewayCloseUnconfirmed || error instanceof InitializedGatewayCloseUnconfirmed;
     if (fixture) {
@@ -168,21 +189,34 @@ function closeDisposableGatewayDb(db: Database) {
 }
 
 async function startGateway(config: BridgeConfig, latch: string, fixture?: DisposableDeviceListener,
-    local?: LocalDeviceStartup): Promise<void> {
-  if (!local) mkdirSync(config.dataDir, { recursive: true });
-
-  const db = openDb(config.dataDir, local ? { requireInitialized: true } : undefined);
-  let ownsStartupDb = Boolean(local);
+    local?: LocalDeviceStartup, loopbackOnly = false): Promise<void> {
+  // Reserve the actual listener before guarded recovery touches the database. A
+  // conflicting foreground process must not make a user service re-adopt its jobs.
+  const earlyListener = loopbackOnly ? Bun.serve({
+    hostname: "127.0.0.1",
+    port: config.port,
+    idleTimeout: 120,
+    fetch: () => new Response("Gateway starting", { status: 503 }),
+  }) : undefined;
   try {
-    await startGatewayWithDb(db, config, latch, fixture, local, () => { ownsStartupDb = false; });
+    if (!local) mkdirSync(config.dataDir, { recursive: true });
+
+    const db = openDb(config.dataDir, local ? { requireInitialized: true } : undefined);
+    let ownsStartupDb = Boolean(local);
+    try {
+      await startGatewayWithDb(db, config, latch, fixture, local, () => { ownsStartupDb = false; }, earlyListener);
+    } catch (error) {
+      if (ownsStartupDb) closeDisposableGatewayDb(db);
+      throw error;
+    }
   } catch (error) {
-    if (ownsStartupDb) closeDisposableGatewayDb(db);
+    await earlyListener?.stop(true);
     throw error;
   }
 }
 
 async function startGatewayWithDb(db: Database, config: BridgeConfig, latch: string, fixture: DisposableDeviceListener | undefined,
-    local: LocalDeviceStartup | undefined, handoffDb: () => void): Promise<void> {
+    local: LocalDeviceStartup | undefined, handoffDb: () => void, earlyListener?: Bun.Server<undefined>): Promise<void> {
   const engine = new JobEngine(db, config, log, { deferStartupAdmission: true });
   const auth = createAuthService({
     db,
@@ -244,19 +278,25 @@ async function startGatewayWithDb(db: Database, config: BridgeConfig, latch: str
 
   let bound: Bun.Server<undefined> | undefined, localListener: DisposableDeviceListener | undefined;
   try {
-    bound = Bun.serve({
-      hostname: config.host,
-      port: config.port,
-      fetch: app.fetch,
-      idleTimeout: 120,
-      error(error) {
-        log("http.error", String(error));
-        return new Response(JSON.stringify({ error: "internal error" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        });
-      },
-    });
+    const onError = (error: Error) => {
+      log("http.error", earlyListener ? undefined : String(error));
+      return new Response(JSON.stringify({ error: "internal error" }), {
+        status: 500,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    if (earlyListener) {
+      earlyListener.reload({ fetch: app.fetch, error: onError });
+      bound = earlyListener;
+    } else {
+      bound = Bun.serve({
+        hostname: config.host,
+        port: config.port,
+        fetch: app.fetch,
+        idleTimeout: 120,
+        error: onError,
+      });
+    }
     if (local) localListener = await local.start(VERSION);
   } catch (error) {
     if (local) bound?.stop(true);
@@ -275,10 +315,11 @@ async function startGatewayWithDb(db: Database, config: BridgeConfig, latch: str
   }
   const server = bound;
 
-  printBanner(config, server.port ?? config.port);
+  if (earlyListener) log("serve.listen", `http://127.0.0.1:${server.port ?? config.port}`);
+  else printBanner(config, server.port ?? config.port);
   log("serve.start", `tools=${tools.size}`);
   if (localListener) log("serve.local-device", localListener.origin);
-  if (config.publicUrl.includes("127.0.0.1") || config.publicUrl.includes("localhost")) {
+  if (!earlyListener && (config.publicUrl.includes("127.0.0.1") || config.publicUrl.includes("localhost"))) {
     log("serve.warn", "publicUrl is localhost: ChatGPT cannot reach this until it is behind a tunnel");
   }
 
@@ -694,6 +735,7 @@ Usage:
   bun run src/cli.ts doctor [--config <path>] [--config-only]  (setup; may create or migrate the database)
   bun run src/cli.ts doctor --connection [--json] [--config <path>] [--config-only]  (read-only local check)
   bun run src/cli.ts serve [--lab] [--port N]
+  bun run src/cli.ts serve --loopback-only --config-only --config <absolute-path>
   bun run src/cli.ts token mint --label site --scopes bridge.read,bridge.write [--days 365]
   bun run src/cli.ts token list
   bun run src/cli.ts token revoke <id>

@@ -68,10 +68,10 @@ Press Ctrl+C in the server terminal. Stopping the listener alone does not revoke
 - On Linux, `proc_list` requires procps `ps` and reports only processes owned by the gateway's effective user, without command-line arguments. `proc_kill` remains Windows-only. Use `job_cancel` for a tracked Linux job, not as a general process-management command. Cancellation does not undo work already done, and is not a cleanup guarantee for processes that detach from the job's process group.
 - Linux shell commands and their tools must be installed in the gateway account's environment. For example, use `sh` or Bash commands, not PowerShell syntax. Coding-agent delegation is separate and needs an explicitly configured CLI.
 - Windows Graphics Capture, native desktop automation, Windows launcher helpers, and Windows managed browser workers are not Linux features. Reading a compatible image file is not screen capture, and a client’s tool menu may list some Windows-specific descriptors even where their runtime is unavailable.
-- A hosted chat cannot reach a local `127.0.0.1` endpoint on your machine. Client integration is separate from the Linux port; no remote connector or managed service is configured by this guide.
+- A hosted chat cannot reach a local `127.0.0.1` endpoint on your machine. Client integration is separate from the Linux port; no remote connector is configured by this guide.
 
 ### Linux job cleanup limits
 
 Cancellation and timeout signal only the tracked job group while the original Linux group leader's kernel identity can be verified. If the leader already disappeared, the gateway ends its output collection without guessing which group to signal. Background processes can outlive a successful command, especially after redirecting their streams; deliberately detached processes and abrupt gateway death are not covered. Cancellation cannot undo filesystem or other side effects. Use your OS or service manager if you need stronger lifetime guarantees.
 
-[Full gateway guide](GATEWAY_SETUP.md) · [Tool names and scopes](TOOL_CATALOG.md) · [Verification scope](../../docs/VERIFICATION.md)
+[Optional systemd user service](LINUX_SERVICE.md) · [Regular ChatGPT preflight](LINUX_CONNECTOR_QUALIFICATION.md) · [Firefox image handoff](LINUX_IMAGES.md) · [Full gateway guide](GATEWAY_SETUP.md) · [Tool names and scopes](TOOL_CATALOG.md) · [Verification scope](../../docs/VERIFICATION.md)
