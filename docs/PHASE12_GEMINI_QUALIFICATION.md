@@ -104,4 +104,19 @@ All 22 other owner-only tools compile without `oneOf`, `anyOf`, or `$ref`.
   - Connector auto-synced all **51 tools** (`27` Read only + `24` Write/Delete) and stayed authenticated across the gateway restart (no re-auth prompt).
   - `artifact_inspect` (`preview_bytes: 256`) visibly rendered the UTF-8 text preview inside Gemini Web chat.
   - `workspace_image_read` returned no inline image in Gemini Web (Gemini Connected Apps strips native MCP `type: "image"` content blocks); companion `text` metadata block added at `content[1]` to avoid empty `{}` responses.
+### Live Gemini Web & Android Compatibility Matrix (Redeployed 51-Tool Workspace Gateway)
+
+| Capability | Gemini Web | Gemini Android | Notes |
+| --- | --- | --- | --- |
+| Gateway restart session persistence | **PASS** | **PASS** | Existing OAuth session stayed valid; zero re-auth prompt |
+| 51-tool discovery (`workspace_image_read` added) | **PASS** (`27` Read / `24` Write) | **PASS** | Owner catalog unchanged at `73` tools |
+| `artifact_inspect` (`preview_bytes: 256`) | **PASS** (full 96 B UTF-8 preview) | **PASS** (full 96 B UTF-8 preview) | Fixed via `render()` in `src/artifacts/inspect.ts` |
+| `workspace_image_read` (`phase12-test.png`, 188 B PNG) | **Metadata fallback PASS** | **Metadata fallback PASS** | Exact output: `image phase12-test.png image/png 188 bytes sha256=3f82aa1648e7dbf21d7c63d6c1c0f013417a271574dfa766fdf6207896cbdd4e` |
+| Native MCP `type: "image"` inline rendering | **STRIPPED by client** | **STRIPPED by client** | Neither consumer surface passes through base64 MCP `image` blocks |
+
+### Official Gemini Visual Delivery Alternatives Researched
+- **MCP Apps (SEP-1865):** Sandboxed `ui://` HTML iframes rendered inline in chat — currently documented for **Gemini Enterprise**, not consumer custom Connected Apps.
+- **Short-lived signed HTTPS image URLs / `resource_link`:** Viable future cross-surface option for consumer Web/Android (requires a dedicated expiring, revocable, content-type-locked preview route; not implemented yet to avoid exposing workspace files).
+- **Companion `text` fallback (`content[1]`):** Implemented and live-verified on both Web and Android, preserving `content[0]` as the native MCP `image` block for image-capable clients.
+
 - **Concurrent dual-gateway runtime check:** Both persistent gateways (`workspace` on Tailscale Funnel and `owner` on ngrok) returned `HTTP 200` (`lab: false`) simultaneously with zero cross-interference.
