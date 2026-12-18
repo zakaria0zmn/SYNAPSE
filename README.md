@@ -4,7 +4,7 @@ SYNAPSE connects a supported AI conversation to development tools on your Window
 
 Start with the four-tool [local demo](docs/QUICK_START.md), or run the [SYNAPSE gateway](gateway/docs/GATEWAY_SETUP.md) against a development workspace you own. This repo includes the gateway source, Windows helper sources, and the generic hosted adapter. It does not include a live service, credentials, or an existing installation.
 
-[Gateway setup](gateway/docs/GATEWAY_SETUP.md) · [Windows setup](gateway/docs/WINDOWS_PARITY.md) · [Linux setup](gateway/docs/LINUX_SETUP.md) · [Tool catalog](gateway/docs/TOOL_CATALOG.md) · [Local demo](docs/QUICK_START.md)
+[Connect ChatGPT or Gemini](docs/HOSTED_CHAT_SETUP.md) · [Gateway setup](gateway/docs/GATEWAY_SETUP.md) · [Windows setup](gateway/docs/WINDOWS_PARITY.md) · [Linux setup](gateway/docs/LINUX_SETUP.md) · [Tool catalog](gateway/docs/TOOL_CATALOG.md) · [Local demo](docs/QUICK_START.md)
 
 ## What makes it different?
 
@@ -49,7 +49,7 @@ The hosted adapter adds five normal entries to the 73 gateway descriptors. [All 
 
 - **Regular ChatGPT with the Windows gateway:** Historical owner-only smoke tested file metadata and verified that an image preview rendered in the Windows and Android ChatGPT clients. This does not establish arbitrary browser or desktop interaction through ChatGPT.
 - **Linux:** The same gateway runs local development commands with Bash or `/bin/sh`. See [Linux setup](gateway/docs/LINUX_SETUP.md) for scope, the first authenticated command, and an optional login service. See also the [connector preflight](gateway/docs/LINUX_CONNECTOR_QUALIFICATION.md) and [Firefox image handoff](gateway/docs/LINUX_IMAGES.md). Windows desktop capture and native visual workers are not ported.
-- **Gemini Web:** A separate lab test verified discovery, authentication, invocation of four disposable tools, and automatic token refresh. Full workspace and owner profiles, native image previews, and mobile operation are not qualified in Gemini.
+- **Gemini:** Phase 11 verified all four lab tools and selected workspace tools on web. Android workspace checks were operator-reported. Inline workspace images and live owner-profile tools remain unqualified. See [Gemini verification](docs/GEMINI_COMPATIBILITY.md).
 - **Existing coding-agent sessions:** An isolated read-only OpenCode status preview is in development. History, continuation, and interruption through regular ChatGPT are not qualified.
 
 See [verification notes](docs/VERIFICATION.md) for test scope. The artwork explains the system; it is not execution evidence.
