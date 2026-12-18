@@ -11,11 +11,12 @@
 
 | Area | Status | Evidence Tier | Key Finding |
 | --- | --- | --- | --- |
-| Supported Gemini image delivery | **Assessed** | Researched + Phase 12 live-confirmed | Both Gemini Web & Android strip base64 MCP `type: "image"` blocks. `MCP Apps` (SEP-1865) is Gemini Enterprise-only. Remaining viable consumer path is a short-lived signed HTTPS image URL (`![alt](https://...)`) with strict TTL, revocation, and `nosniff` — **not enabled** yet to avoid exposing private files. |
-| Genuine OS-level process isolation | **Evaluated** | Host-verified (read-only) | **WSL2** (`Linux 6.18.33.2-microsoft-standard-WSL2`, non-root uid `1000`, `/usr/bin/unshare`) is available non-interactively; Docker/Podman are absent. Default WSL2 automounts `/mnt/c` & `/mnt/d`, so true FS isolation requires explicit `--no-automount` or a dedicated bind-only mount namespace. |
-| Auth expiry, stale reconnect, `revokeAll` | **PASS** | Automated-tested | `tests/phase13-reliability.test.ts` verified stale `client_id` returns `400 invalid_client` (no open redirect), fresh DCR completes PKCE `S256`, and `revokeAll()` immediately invalidates both access and refresh tokens. |
-| Durable job recovery across restart | **PASS** | Automated-tested | Closing & reopening SQLite (`JobEngine`) preserved completed job status and `idemKey` deduplication (`deduplicated: true`, same `job.id`). |
-| Coding-agent resource & budget limits | **PASS** | Automated-tested (mock agent) | Verified `agent_run` `timeoutMs` clamped to `exec.maxTimeoutMs` (`5,000 ms`) and output truncated at `exec.maxOutputBytes` (`truncated: true`). No paid credits consumed. |
+| Supported Gemini image delivery | **Prototype tested** | Automated-tested (NOT live-exposed) | Implemented standalone opt-in `src/visual/signed-preview.ts` (HMAC-SHA256, strict TTL, revocation, `nosniff`, `no-store`, `default-src 'none'`). Live Gemini Web/Android Markdown URL rendering awaits approval for an isolated HTTPS preview route. |
+| Genuine OS-level process isolation | **Prototyped (WSL2)** | Host-verified (read-only) | Baseline `mnt_c=EXPOSED`. Non-root **`unshare --user --map-root-user --net`** (`SUPPORTED`, loopback down) and **`unshare --user --map-root-user --pid --fork --mount`** (`SUPPORTED`) verified without root or Docker. |
+| Auth expiry, stale reconnect, `revokeAll` | **PASS** | Automated-tested | `tests/phase13-reliability.test.ts` verified stale `client_id` → `400 invalid_client`, fresh DCR → PKCE `S256`, and `revokeAll()` invalidating both access and refresh tokens. |
+| Interrupted running job & restart recovery | **PASS** | Automated-tested | Completed job persisted with `idemKey` dedup; simulated crash mid-`running` reconciled out of `running`/`queued` cleanly without blind replay. |
+| Execution resource limits vs. financial budgets | **Documented + tested** | Automated-tested (mock agent) | `timeoutMs` clamp (`5,000 ms`), `maxOutputBytes` truncation (`truncated: true`), and `maxConcurrent` are **execution resource limits only** — SYNAPSE does **not** enforce provider token/dollar spend caps. |
+| Tool catalog discrepancy (`docs/ARCHITECTURE.md`) | **FIXED** | Source-verified | Updated `workspace 50` → **`workspace 51`** in `docs/ARCHITECTURE.md` (reflecting Phase 12 `workspace_image_read`). |
 | ChatGPT vs. Gemini feature parity matrix | **Completed** | Source-verified | Full 7-dimension parity matrix documented in Section 4. |
 
 ---
@@ -54,14 +55,16 @@
 | **Confirmations & Errors** | Worker surfaces `outcome: "unknown"` on timeout; `BRIDGE_ENABLED` gate | Inconsistent write confirmation prompts; `processSession` drops can show UI error after `HTTP 200` | Always keep `confirm: true`, `idempotency_key`, and `job_get` |
 | **`oneOf` Schemas** | Both `inspect_batch` and `pdf_edit_pages` in owner catalog | `inspect_batch` live-verified `PASS` (0 warnings); `pdf_edit_pages` excluded | `pdf_edit_pages` remains untested live on Gemini |
 
-*(Note: `docs/ARCHITECTURE.md` still cites pre-Phase 12 `workspace 50` count; the current `workspace` registry has `51` tools.)*
+*(Tool catalog discrepancy fixed in `docs/ARCHITECTURE.md`: now accurately cites `workspace 51`.)*
 
 ---
 
 ## 5. Verification Evidence
 
-- `bun test tests/phase13-reliability.test.ts` → **`3 pass, 0 fail, 15 expect() calls`**
+- `bun test tests/phase13-reliability.test.ts tests/phase12-gemini.test.ts src/auth/service.test.ts tests/visual-sessions.test.ts tests/artifacts.test.ts` → **`84 pass, 0 fail, 510 expect() calls`**
+- `bun scripts/sync-owner-catalog.ts --check` → **`Verified owner catalog: 73 tools.`**
 - `bun run typecheck` → **`tsc --noEmit` exit 0**
-- **WSL2 read-only probe:** `Linux 6.18.33.2-microsoft-standard-WSL2`, uid `1000`, `/usr/bin/unshare` present.
+- **WSL2 namespace isolation probe:** baseline `mnt_c=EXPOSED`; `unshare --user --map-root-user --net` **`SUPPORTED`** (loopback down); `unshare --user --map-root-user --pid --fork --mount` **`SUPPORTED`**.
 - **No paid API credits consumed; no private files exposed; no execution privileges expanded.**
-- **Remaining approval-gated items:** Signed ephemeral HTTPS image-preview route, OS-isolated execution wrapper (WSL2 `--no-automount` / Win32 Job Object + restricted token), live external coding-agent runs (`opencode`, `codex`, `agy`), and owner-profile live Gemini tests.
+- **Important distinction:** `timeoutMs`, `maxOutputBytes`, and `maxConcurrent` limit local execution resources only; they do **not** enforce financial/token spending limits on external coding-agent providers.
+- **Remaining approval-gated items:** Exposing an isolated public HTTPS route for live Gemini Web/Android Markdown preview rendering, implementing a production WSL2 `--no-automount` / Win32 Job Object execution wrapper, live external coding-agent runs (`opencode`, `codex`, `agy`), and owner-profile live Gemini tests.
