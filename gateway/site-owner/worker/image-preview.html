@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SYNAPSE image preview</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;font:14px system-ui,sans-serif;color:CanvasText;background:Canvas}
+figure{margin:0;padding:12px}img{display:block;max-width:100%;width:auto;height:auto;max-height:640px;object-fit:contain;border-radius:8px;margin:auto}
+img[hidden],p[hidden]{display:none}p{margin:0;padding:0}figcaption{padding:6px 0 0;font-size:12px;color:GrayText}
+</style>
+</head>
+<body>
+<figure><p id="status" role="status">Loading private image preview…</p><img id="image" alt="Image from SYNAPSE" hidden><figcaption>SYNAPSE · private preview</figcaption></figure>
+<script>
+(() => {
+  const parent = window.parent;
+  const status = document.getElementById('status');
+  const image = document.getElementById('image');
+  const imageTypes = new Set(['image/png','image/jpeg','image/gif','image/webp']);
+  const maxBytes = 512 * 1024;
+  let initialized = false;
+  let ended = false;
+  let observer;
+  let hostOrigin = '*';
+  let assigned = false;
+  // Allow for the 20 s gateway deadline. This only changes the visible status:
+  // a late trusted result may still load, without retrying or switching transport.
+  const wait = setTimeout(() => {
+    status.textContent = assigned
+      ? 'The image did not finish loading. Request the preview again.'
+      : 'The private preview did not arrive. Request it again.';
+  }, 25_000);
+  function unavailable(message) {
+    clearTimeout(wait);
+    status.textContent = message;
+  }
+  const send = msg => parent.postMessage({ jsonrpc:'2.0', ...msg }, hostOrigin);
+  function render(meta, output, isError) {
+    if (ended || assigned) return;
+    if (isError || output?.error) return unavailable('Preview unavailable. See the tool error below.');
+    const preview = meta?.synapseImagePreview;
+    if (!preview) return;
+    if (!imageTypes.has(preview.mimeType) || !Number.isSafeInteger(preview.bytes) ||
+        preview.bytes < 1 || preview.bytes > maxBytes || typeof preview.data !== 'string' ||
+        preview.data.length !== 4 * Math.ceil(preview.bytes / 3) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(preview.data)) {
+      return unavailable('The private preview could not be decoded.');
+    }
+    assigned = true;
+    image.onload = () => { clearTimeout(wait); image.hidden = false; status.hidden = true; };
+    image.onerror = () => unavailable('The app could not display this image.');
+    image.src = 'data:' + preview.mimeType + ';base64,' + preview.data;
+  }
+  const syncLegacy = () => {
+    const meta = window.openai?.toolResponseMetadata;
+    // Keep direct previews authoritative; accept only the attachment card's two legacy wrappers.
+    const synapseImagePreview = meta?.synapseImagePreview ??
+      meta?.mcp_tool_result?._meta?.synapseImagePreview ??
+      meta?.call_tool_result?._meta?.synapseImagePreview;
+    render({ synapseImagePreview }, window.openai?.toolOutput);
+  };
+  function teardown() {
+    ended = true;
+    observer?.disconnect();
+    clearTimeout(wait);
+    image.onload = image.onerror = null;
+    image.hidden = true;
+    image.removeAttribute('src');
+  }
+  window.addEventListener('pagehide', event => { if (!event.persisted) teardown(); });
+  window.addEventListener('openai:set_globals', syncLegacy);
+  syncLegacy();
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (ended || event.source !== parent || msg?.jsonrpc !== '2.0') return;
+    if (!initialized && msg.id === 1 && msg.result && typeof msg.result.protocolVersion === 'string') {
+      initialized = true;
+      if (event.origin && event.origin !== 'null') hostOrigin = event.origin;
+      send({ method:'ui/notifications/initialized' });
+      observeSize();
+      return;
+    }
+    if (!initialized || (hostOrigin !== '*' && event.origin !== hostOrigin)) return;
+    if (msg.method === 'ui/resource-teardown' && (typeof msg.id === 'string' || Number.isSafeInteger(msg.id))) {
+      teardown();
+      send({ id:msg.id, result:{} });
+      return;
+    }
+    if (msg.method === 'ui/notifications/tool-result') render(msg.params?._meta, msg.params?.structuredContent, msg.params?.isError);
+  });
+  // A card can start at zero height. Measure the content, never the host's iframe,
+  // and send the first size even when the image decoded before the handshake.
+  function observeSize() {
+    if (typeof ResizeObserver !== 'function') return;
+    let lastHeight = 0;
+    const report = () => {
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (!ended && Number.isSafeInteger(height) && height > 0 && height !== lastHeight) {
+        lastHeight = height;
+        send({method:'ui/notifications/size-changed', params:{height}});
+      }
+    };
+    observer = new ResizeObserver(report);
+    observer.observe(document.body);
+    report();
+  }
+  send({ id:1, method:'ui/initialize', params:{protocolVersion:'2026-01-26',
+    appInfo:{name:'SYNAPSE image preview', version:'1.0.0'},appCapabilities:{}} });
+})();
+</script>
+</body>
+</html>

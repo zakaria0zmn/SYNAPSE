@@ -1,6 +1,6 @@
 # Review SYNAPSE
 
-Start with the [Quick Start](QUICK_START.md) to try the restricted lab. The [README](../README.md) explains how the wider Windows gateway works. The lab is not the workspace or owner gateway.
+Start with the [Quick Start](QUICK_START.md) for the restricted stdio lab or [Gateway setup](../gateway/docs/GATEWAY_SETUP.md) for the real gateway’s disposable HTTP test. The [README](../README.md) explains when to use each.
 
 ## Three useful review questions
 

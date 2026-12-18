@@ -1,6 +1,6 @@
 # SYNAPSE restricted lab: Quick Start
 
-Start here if you want to try the tool-call path without providing a credential, opening a port, or giving an assistant access to your projects. This lab reproduces the four operations from the private gateway’s lab profile in a smaller, local stdio runner. It is not the deployable gateway, and it does not connect a hosted conversation to your machine.
+Start here if you want to try the tool-call path without providing a credential, opening a port, or giving an assistant access to your projects. This lab reproduces the four operations from the gateway’s lab profile in a smaller, local stdio runner. See [Gateway setup](../gateway/docs/GATEWAY_SETUP.md) for the TypeScript/Bun service. It is not the deployable gateway, and it does not connect a hosted conversation to your machine.
 
 ## Requirements
 
@@ -44,8 +44,8 @@ The bundled probe and an independent client built with the official TypeScript M
 | Profile | Access |
 | --- | --- |
 | **This public lab** | `ping`, `echo`, and a synthetic session counter. No file tools, command execution, provider routes, port, or tokens. |
-| **Private workspace gateway** | The owner explicitly configures workspace bounds and whether writes and execution are allowed. Transport credentials remain in their supported protected stores. |
-| **Private owner gateway** | Tools use the gateway account’s OS permissions. Named workspaces are shortcuts, not a confinement boundary. The owner gateway and credentials are not part of this edition. |
+| **Workspace gateway (separate setup)** | The owner explicitly configures workspace bounds and whether writes and execution are allowed. Transport credentials remain in their supported protected stores. |
+| **Owner gateway (separate setup)** | Tools use the gateway account’s OS permissions. Named workspaces are shortcuts, not a confinement boundary. Gateway source is included separately; no real credentials or live installation are included. |
 
 Close or disconnect the stdio client to stop the public lab. Each session starts with a new zero counter and no data persists from its calls. Remove the lab entry from the client if you no longer want it to launch the process. There are no network grants to revoke. In a private network deployment, disabling the client/transport and revoking its scoped grant are separate actions; never put a private credential in a command line example, source file, or chat.
 

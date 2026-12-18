@@ -1,0 +1,10 @@
+{
+  "name": "local-bridge-owner-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs --worker-only",
+    "build:site": "node build.mjs",
+    "test": "bun run ../scripts/verify-public-setup.mjs"
+  }
+}

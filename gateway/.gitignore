@@ -1,0 +1,40 @@
+node_modules/
+data/
+logs/
+bridge.config.json
+*.local.json
+.env
+.DS_Store
+dist/
+
+# Generated Graphify architecture index and intermediates
+.graphify_*
+graphify-out/
+
+# Persistent emergency stop markers next to local gateway configurations
+*.owner-stopped
+*.owner-stopped.ack
+*.owner-stopped.LocalBridgeTunnel*.ack
+
+# Private machine bindings and unfiltered test receipts stay local.
+.openai/
+opencode.json
+bench/results/
+bench/last-run.txt
+*.sqlite
+*.sqlite3
+*.db
+
+# Disposable local settings and test state
+/local-lab/
+/bridge.config.json
+/.env
+/.env.*
+!/site-owner/.env.example
+
+# Build output and operator-owned hosting configuration
+/site-owner/dist/
+/site-owner/.openai/
+/site-owner/.env
+/site-owner/.env.*
+!/site-owner/.env.example

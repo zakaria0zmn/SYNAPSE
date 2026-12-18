@@ -27,3 +27,9 @@ An isolated read-only OpenCode status adapter was verified as a development prev
 A separate disposable four-tool integration exercised discovery, OAuth sign-in, a ping, echo, counter read and counter increment, and automatic token refresh. A local MCP test of a broader workspace catalog was not a hosted Gemini test. Native image rendering, mobile behavior, and live workspace and owner compatibility were not qualified. Client disconnect did not cause server-side revocation in the recorded test; revoke access at the gateway when ending a hosted test.
 
 [Back to SYNAPSE](../README.md)
+
+## Source release checks
+
+In a disposable Linux environment the gateway passed typechecking, the real six-check HTTP/MCP lab smoke, and 55 selected gateway tests. Two Windows-specific tests were intentionally skipped there. A separate native Windows run on the screened base confirmed the six-check HTTP/MCP lab and three direct catalog counts; that alone does not qualify every Windows tool. The unchanged public stdio lab and offline review tests passed separately.
+
+The [generic Worker setup verifier](../gateway/docs/WINDOWS_PARITY.md) used a real disposable workspace gateway and scoped grant to read a fictional file’s metadata via the assembled Worker. It rejected missing and incorrect identity, refused execution while the bridge was disabled, and rejected the same grant after revocation. Site identity and HTTPS routing were simulated locally; this is not a live ChatGPT or Gemini deployment test.

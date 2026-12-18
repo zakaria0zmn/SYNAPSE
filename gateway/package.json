@@ -1,0 +1,29 @@
+{
+  "name": "local-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted, authenticated MCP bridge from ChatGPT to a Windows development machine.",
+  "scripts": {
+    "start": "bun run src/cli.ts serve",
+    "lab": "bun run src/cli.ts serve --lab",
+    "dev": "bun --watch run src/cli.ts serve",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "doctor": "bun run src/cli.ts doctor",
+    "selftest": "bun run src/cli.ts selftest",
+    "catalog": "bun scripts/report-tool-catalog.ts",
+    "catalog:check": "bun scripts/report-tool-catalog.ts --check"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^4.11.4",
+    "pdf-lib": "1.17.1",
+    "unpdf": "1.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,3398 @@
+[
+  {
+    "name": "agent_list",
+    "title": "List local coding agents",
+    "description": "List coding-agent CLIs configured on this machine (Codex, OpenCode, or custom).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "agent_run",
+    "title": "Delegate to a local coding agent",
+    "description": "Start a local coding agent (Codex/OpenCode) on a prompt as a durable job. Returns a job id; poll job_get for its output. Prefer this over many small exec calls for multi-step coding work.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string",
+          "description": "Agent name from agent_list."
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; optional in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Working directory: relative to the workspace root, or absolute in the owner profile.",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "wait_ms": {
+          "default": 5000,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "agent",
+        "prompt"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_get",
+    "title": "Get artifact metadata",
+    "description": "Retrieve one artifact record after revalidating owner and path authorization. Reports stale, changed, missing or invalid state.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "include_state": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "artifact_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_inspect",
+    "title": "Inspect artifacts",
+    "description": "Inspect up to 12 explicitly selected files. Uses bounded header, archive and optional streaming SHA-256 evidence; metadata-only by default. Does not execute, extract or open files.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "items": {
+          "minItems": 1,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "expected_sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        },
+        "compute_sha256": {
+          "default": false,
+          "description": "Stream and hash the complete file. Supplying expected_sha256 also enables hashing.",
+          "type": "boolean"
+        },
+        "preview_bytes": {
+          "default": 0,
+          "description": "Optional bounded UTF-8 preview. Zero means no content preview.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8192
+        },
+        "max_archive_entries": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "max_hash_bytes": {
+          "default": 1073741824,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967296
+        },
+        "timeout_ms": {
+          "default": 10000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_list",
+    "title": "List artifact metadata",
+    "description": "List registered artifact metadata with stable offset pagination. State checks are metadata-only, not content hashes.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "include_state": {
+          "default": true,
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_register",
+    "title": "Register artifact metadata",
+    "description": "Register metadata for an existing regular file. Never copies, moves or modifies the file. Set verify=true to stream SHA-256 at registration.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "verify": {
+          "default": false,
+          "type": "boolean"
+        },
+        "originating_job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "timeout_ms": {
+          "default": 30000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_remove",
+    "title": "Remove artifact metadata",
+    "description": "Remove only the registered metadata record. The underlying file is never deleted.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "artifact_id",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "artifact_verify",
+    "title": "Verify artifact integrity",
+    "description": "Stream SHA-256 for a registered artifact and update its verification state. Optionally compare with expected_sha256.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "expected_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "timeout_ms": {
+          "default": 30000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "artifact_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "bridge_info",
+    "title": "Bridge information",
+    "description": "Return gateway capabilities: active access profile, workspaces (or shortcuts), tools, agents, and usage rules. Call this first in a new conversation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "diagnostics_run",
+    "title": "Run a registered project build or test command",
+    "description": "Run a build, test, lint, typecheck or format command detected for a registered project, then extract structured errors, warnings, source locations, codes, failed tests and totals. Uses the durable job engine and requires bridge.exec authorization; the command must already be listed in the project overview. Complete output remains available through job_get.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Detected command name (for example build, test, lint) or its exact detected command string."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 900000
+        },
+        "wait_ms": {
+          "default": 8000,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        },
+        "idempotency_key": {
+          "description": "Optional stable retry key; the same project, command and key returns the original job.",
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "project",
+        "command"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "exec",
+    "title": "Run command",
+    "description": "Run a PowerShell (or configured shell) command as a durable background job. Returns immediately with a job id after wait_ms. Poll job_get for completion. Use idempotency_key so retries never run twice.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; optional in the owner profile.",
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Command text passed to the shell's stdin."
+        },
+        "cwd": {
+          "description": "Working directory: relative to the workspace root, or absolute in the owner profile.",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "Kill the process tree after this long.",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 900000
+        },
+        "wait_ms": {
+          "default": 8000,
+          "description": "Block this long for completion before returning.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        },
+        "idempotency_key": {
+          "description": "Stable key; a retry with the same key returns the original job.",
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "exec_batch",
+    "title": "Submit independent commands together",
+    "description": "Submit one to eight explicitly listed independent commands in one request to reduce call overhead. Each is a separate durable job. Use exec with one script for dependent steps. Reuse the batch key on retry and use job_get_many for results.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; optional in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Working directory: relative to the workspace root, or absolute in the owner profile.",
+          "type": "string"
+        },
+        "commands": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6000
+          },
+          "description": "Independent command texts in request order; jobs may run concurrently."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 900000
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200,
+          "description": "Required stable batch key; retry with the same commands and key."
+        }
+      },
+      "required": [
+        "commands",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_delete",
+    "title": "Delete path",
+    "description": "Delete a file or directory. Requires confirm=true. Recursive deletion requires recursive=true. A symlink or junction is removed as the entry itself; its target is never followed.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recursive": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true; guards against accidental deletion."
+        }
+      },
+      "required": [
+        "path",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_edit",
+    "title": "Edit file",
+    "description": "Replace an exact text fragment in a UTF-8 file. Fails if the old text is absent or appears more than once, unless replace_all is set.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "old_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "new_text": {
+          "type": "string"
+        },
+        "replace_all": {
+          "default": false,
+          "type": "boolean"
+        },
+        "if_version": {
+          "description": "The version_token from fs_read. Fails if the file changed since it was read.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "path",
+        "old_text",
+        "new_text"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_list",
+    "title": "List directory",
+    "description": "List entries in a directory (one level). Includes type, size, and modified time. Owner profile accepts absolute paths and reports absolute_path.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "Directory relative to the workspace root, or absolute in the owner profile.",
+          "type": "string"
+        },
+        "limit": {
+          "default": 500,
+          "description": "Maximum entries to return.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "offset": {
+          "default": 0,
+          "description": "Zero-based entry offset; use next_offset to continue. Directory must remain unchanged for consistent pages.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_mkdir",
+    "title": "Create directory",
+    "description": "Create a directory (recursively) inside a workspace, or at an absolute path in the owner profile.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_move",
+    "title": "Move or rename",
+    "description": "Move or rename a file or directory. An existing symlink or junction is moved as the entry itself, never as its target. Moving across volumes is not supported: rename works within one volume, so copy with fs_read/fs_write and fs_delete instead.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "overwrite": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_read",
+    "title": "Read file",
+    "description": "Read a UTF-8 text file with line numbers. Use offset/limit for large files. Max 5 MB read, 200 KB returned per call.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "File path relative to the workspace root, or absolute in the owner profile."
+        },
+        "offset": {
+          "default": 1,
+          "description": "First line number (1-based).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 400,
+          "description": "Maximum lines to return.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        },
+        "max_bytes": {
+          "default": 180000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 200000
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_read_bytes",
+    "title": "Read a chunk of binary file data",
+    "description": "Read up to 48 KiB from a regular file as base64. Continue with the next offset and the same version token. If the file changed, restart from offset zero.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "length": {
+          "default": 49152,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 49152
+        },
+        "version_token": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_read_many",
+    "title": "Read several text files together",
+    "description": "Read up to eight UTF-8 text files or line slices in one request. Each file uses the existing path checks and has its own result or error. A failed file does not abort the others.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "files": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "offset": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "limit": {
+                "default": 120,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        },
+        "max_bytes_per_file": {
+          "default": 4000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 16000
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_stat",
+    "title": "Inspect file or directory metadata",
+    "description": "Return type, size and timestamps for one path without reading its contents. Resolves paths using the current access profile.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_upload_abort",
+    "title": "Discard an unpublished binary upload",
+    "description": "Discard only this upload's staged data. Existing destination files are left untouched.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "upload_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_upload_begin",
+    "title": "Prepare a staged binary upload",
+    "description": "Reserve a resumable upload with a target path, total byte count and expected SHA-256. Nothing is written to the destination until commit.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 33554432
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "mode": {
+          "default": "create",
+          "type": "string",
+          "enum": [
+            "create",
+            "overwrite"
+          ]
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "path",
+        "size_bytes",
+        "sha256",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_upload_chunk",
+    "title": "Append or safely retry one binary upload chunk",
+    "description": "Send up to 48 KiB of canonical base64 at the reported offset. Retrying matching bytes never appends them twice. Gaps and mismatched overlapping bytes are rejected.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 33554432
+        },
+        "data_base64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "upload_id",
+        "offset",
+        "data_base64"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_upload_commit",
+    "title": "Verify and publish a complete binary upload",
+    "description": "Verify the declared byte count and SHA-256 before publishing the staged file. Create mode refuses to replace existing files. Repeating a confirmed commit returns the same receipt.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "upload_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_upload_status",
+    "title": "Inspect staged upload state",
+    "description": "Read-only status for uploads owned by this connection, including staged progress, destination identity state and uncertain publication state.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fs_write",
+    "title": "Write file",
+    "description": "Create, overwrite, or append a UTF-8 text file. Parent directories are created. Retry with the same idempotency_key: a completed write replays its result; an interrupted write may require inspecting the file.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string",
+          "description": "Full content to write. Max 4 MB."
+        },
+        "mode": {
+          "default": "create",
+          "type": "string",
+          "enum": [
+            "create",
+            "overwrite",
+            "append"
+          ]
+        },
+        "if_version": {
+          "description": "Overwrite only: the version_token from fs_read. Fails if the file changed; use 'absent' to require a missing file.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_diff",
+    "title": "Read Git changes or a bounded diff",
+    "description": "Inspect working-tree, staged, or revision-to-revision changes without shell execution. Returns a bounded patch or per-file line statistics; large diffs should be narrowed with file or files_only. Does not mutate the repository.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "from": {
+          "description": "Optional base revision; enables revision-to-revision inspection.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "to": {
+          "description": "Optional target revision; requires from and defaults to HEAD.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "staged": {
+          "default": false,
+          "description": "Inspect the index instead of the working tree when from is omitted.",
+          "type": "boolean"
+        },
+        "file": {
+          "description": "Optional path filter inside the worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "files_only": {
+          "default": false,
+          "description": "Return only per-file added/deleted counts.",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 30,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_log",
+    "title": "Read recent Git history",
+    "description": "List recent commits (hash, author, date, subject) without shell execution or pager output. Does not fetch.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "limit": {
+          "default": 30,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_repo_info",
+    "title": "Inspect Git repository identity",
+    "description": "Read the local Git worktree root, branch and HEAD commit without shell execution or worktree checks. This does not tell you if the worktree is clean.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_staged_summary",
+    "title": "Summarize staged Git changes",
+    "description": "List staged changes and line counts from the local Git index. Does not read working-tree diffs, run external diff or text conversion, or include submodules. A zero count does not mean the worktree is clean.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "limit": {
+          "default": 30,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_status",
+    "title": "Read Git working tree status",
+    "description": "Read branch, ahead/behind, and changed, staged and untracked paths without shell execution. Returns bounded entries plus exact counts; use a larger limit only when the listing was truncated.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "limit": {
+          "default": 30,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "git_worktrees",
+    "title": "List Git worktrees",
+    "description": "List local Git worktrees and their checked-out branches or detached HEADs. Read-only; does not create, prune or modify worktrees.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "description": "A directory inside a local Windows Git worktree.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "goal_exec",
+    "title": "Run a goal-owned command",
+    "description": "Run one command in the active managed Goal workspace, with a stable retry key. Only jobs started through goal_exec belong to Goal Stop.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 160
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 900000
+        }
+      },
+      "required": [
+        "goal_id",
+        "revision",
+        "command",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "goal_stop",
+    "title": "Stop a goal and cancel its jobs",
+    "description": "Stop one managed Goal and cancel only its linked queued or running Windows jobs. An interrupted job's outcome may remain unknown.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "goal_id",
+        "revision"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "grep",
+    "title": "Search file contents",
+    "description": "Search with ripgrep. Returns file:line: text, capped at 200 matches. Owner profile accepts absolute paths and reports absolute paths in the output.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Workspace name from bridge_info. Required in the workspace profile; an optional shortcut root in the owner profile.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Optional working directory. Workspace profile: relative to the workspace root. Owner profile: absolute, or relative to the shortcut root or default cwd.",
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Regular expression (ripgrep syntax)."
+        },
+        "path": {
+          "default": ".",
+          "description": "Subdirectory or file to search.",
+          "type": "string"
+        },
+        "glob": {
+          "description": "Glob filter, e.g. '*.ts'.",
+          "type": "string"
+        },
+        "max_results": {
+          "default": 200,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "pattern"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "inspect_batch",
+    "title": "Inspect several paths in one call",
+    "description": "Run up to 12 independent read-only inspections in one call: file reads, metadata, directory listings, content search and local Git status/log/repo views. Each operation has its own id and its own result or error, so one failure does not abort the rest. This tool cannot execute commands or change files. Prefer it over several separate read calls.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "operations": {
+          "minItems": 1,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "read"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Caller-chosen identifier echoed in the result."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "offset": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "limit": {
+                    "default": 120,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "max_bytes": {
+                    "default": 4000,
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 16000
+                  }
+                },
+                "required": [
+                  "op",
+                  "id",
+                  "path"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "stat"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Caller-chosen identifier echoed in the result."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "op",
+                  "id",
+                  "path"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Caller-chosen identifier echoed in the result."
+                  },
+                  "path": {
+                    "default": ".",
+                    "type": "string"
+                  },
+                  "limit": {
+                    "default": 100,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "offset": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "op",
+                  "id"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "grep"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Caller-chosen identifier echoed in the result."
+                  },
+                  "path": {
+                    "default": ".",
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "glob": {
+                    "type": "string"
+                  },
+                  "max_results": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "op",
+                  "id",
+                  "pattern"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "git"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Caller-chosen identifier echoed in the result."
+                  },
+                  "path": {
+                    "default": ".",
+                    "type": "string"
+                  },
+                  "view": {
+                    "default": "status",
+                    "type": "string",
+                    "enum": [
+                      "status",
+                      "log",
+                      "repo"
+                    ]
+                  },
+                  "limit": {
+                    "default": 20,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "op",
+                  "id"
+                ]
+              }
+            ]
+          }
+        },
+        "timeout_ms": {
+          "default": 20000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        }
+      },
+      "required": [
+        "operations"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "job_cancel",
+    "title": "Cancel job",
+    "description": "Cancel a queued or running job, killing the whole process tree.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "job_get",
+    "title": "Get job status and output",
+    "description": "Return status plus the next page of output for a job. Pass since_seq from the previous response to fetch only new output. Blocks up to wait_ms for a terminal state.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string"
+        },
+        "since_seq": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "max_bytes": {
+          "default": 48000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 200000
+        },
+        "wait_ms": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "job_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "job_get_many",
+    "title": "Get status and previews for several jobs",
+    "description": "Read one to eight existing job statuses and bounded output previews in one call. No jobs are started or restarted. Use job_get with a cursor for complete output.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "job_ids": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "wait_ms": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "preview_bytes": {
+          "default": 1024,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "job_ids"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "job_list",
+    "title": "List jobs",
+    "description": "List recent jobs for a workspace, newest first.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Optional workspace name filter; owner-profile jobs use '@owner'.",
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "timed_out",
+            "interrupted"
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "patch_plan",
+    "title": "Validate a bounded multi-file patch plan",
+    "description": "Validate exact old-text replacements across registered project files against expected content versions. Returns previews, per-file conflicts and version evidence. This tool never writes; multi-file application remains intentionally unavailable until recovery semantics are qualified.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "changes": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "old_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
+              "new_text": {
+                "type": "string",
+                "maxLength": 16000
+              },
+              "expected_version": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              },
+              "replace_all": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "old_text",
+              "new_text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "project",
+        "changes"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "pdf_edit_pages",
+    "title": "Insert or remove pages in a new PDF copy",
+    "description": "Create a new PDF from one local PDF and optional inserted pages from other local PDFs. Never overwrite a file. Operations apply in order using zero-based indexes. Not for encrypted or interactive PDFs.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "source_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "output_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "source_version_token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "operations": {
+          "minItems": 1,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "remove"
+                  },
+                  "pages": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 199
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "pages"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "insert"
+                  },
+                  "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "source_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "pages": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 199
+                    }
+                  },
+                  "version_token": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "at",
+                  "source_path",
+                  "pages"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "source_path",
+        "output_path",
+        "operations"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "pdf_read",
+    "title": "Read text from selected PDF pages",
+    "description": "Extract the existing text layer from a local PDF up to 8 MiB. Offset is a zero-based page index; limit is 1 to 5 pages. No OCR, rendering, or editing. Reuse version_token when paging.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "version_token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "proc_kill",
+    "title": "Kill process",
+    "description": "Terminate a process tree by pid. Requires confirm=true. System and gateway pids are refused.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pid",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "proc_list",
+    "title": "List processes",
+    "description": "List Windows processes with pid, name, memory and start time, heaviest first.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 40,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "process_send",
+    "title": "Send input to an interactive process",
+    "description": "Send literal UTF-8 input to an existing interactive process. Include the newline yourself when needed. Can close stdin to send EOF. Use a unique key for each intentional write; retry only with the same key. A receipt means delivery to stdin, not that the program acted on it.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "text": {
+          "default": "",
+          "description": "Text to send, including any newline. Do not send passwords or tokens.",
+          "type": "string",
+          "maxLength": 8192
+        },
+        "close_stdin": {
+          "default": false,
+          "description": "Send EOF after any supplied text.",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200,
+          "description": "Stable key for this one input message or EOF."
+        }
+      },
+      "required": [
+        "job_id",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "process_start",
+    "title": "Start an interactive process",
+    "description": "Launch an executable with explicit arguments and keep its stdin open. No shell is added automatically. Poll job_get for prompts and use process_send for input; use job_cancel to stop. Pipe-based programs only, not a graphical terminal or PTY.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "program": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Executable name or absolute executable path."
+        },
+        "args": {
+          "default": [],
+          "description": "Literal argument list, not shell source.",
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "workspace": {
+          "description": "Optional owner workspace shortcut.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Working directory; the owner can use an absolute path.",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "default": 300000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 900000
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200,
+          "description": "Required launch key; reuse it to recover the same process after a timeout."
+        }
+      },
+      "required": [
+        "program",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_discover",
+    "title": "Discover project candidates in configured workspaces",
+    "description": "Scan configured workspace directories for project markers without reading source or indexing files. Returns candidates for explicit project_register.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "max_depth": {
+          "default": 2,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "limit": {
+          "default": 40,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_index",
+    "title": "Build or update the project source index",
+    "description": "Incrementally index supported source files into SQLite FTS5 for symbol lookup and retrieval. Bounded, incremental by size/mtime, skips excluded/secret/binary/large files. Does not modify project files or execute project commands.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "force": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_files": {
+          "default": 5000,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "max_file_bytes": {
+          "default": 524288,
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 1048576
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_list",
+    "title": "List registered development projects",
+    "description": "List explicitly registered projects visible under the current authorization. Does not discover or index files.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_overview",
+    "title": "Read a compact project overview",
+    "description": "Return the stored project snapshot with current Git branch, HEAD, worktree status and index freshness. Distinguishes observed facts, inferred roles and untrusted project instructions. Does not re-index or execute commands.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "include_instructions": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_register",
+    "title": "Register or refresh a development project",
+    "description": "Explicitly register a project directory and deterministically detect languages, frameworks, repository metadata, instructions, commands, docs and manifests. Does not index source, run commands or modify project files. Re-registering the same root refreshes observed metadata and preserves the existing source index.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Directory to register; workspace-relative in the workspace profile."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "excludes": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_remove",
+    "title": "Remove a project registration",
+    "description": "Remove a project registration, its source index and its symbols. Never deletes project files. Requires confirm=true.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "project_search",
+    "title": "Search project source intelligence",
+    "description": "Search indexed symbols or literal source text across authorized projects. Results are bounded and explicitly approximate; they include path/line evidence, truncation and index status. Not a semantic code search engine.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "mode": {
+          "default": "symbols",
+          "type": "string",
+          "enum": [
+            "symbols",
+            "text"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "max_files": {
+          "default": 300,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "include_excerpt": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_cancel",
+    "title": "Stop a running file search",
+    "description": "Stop one active search owned by this connection. Already collected results can still be paged.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "search_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "search_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_list",
+    "title": "Recover recent file search IDs",
+    "description": "List recent search sessions owned by this connection, newest first, with optional exact label or running-only filtering. Use search_next with a recovered ID. No search is started or restarted.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "description": "Optional short recovery label, not a path, search pattern, or secret."
+        },
+        "running_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 8,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_next",
+    "title": "Read the next page of search results",
+    "description": "Read from a search cursor. Reuse a cursor to retry the same page. Results already returned never move, and new results may arrive at the end while search is running.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "search_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "cursor": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 25,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "wait_ms": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3000
+        }
+      },
+      "required": [
+        "search_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_start",
+    "title": "Start a paged file search",
+    "description": "Start a bounded background search for filename/path substrings or file contents. Poll search_next by cursor or use search_list to recover a lost ID. Standard ripgrep ignore rules apply; symbolic links are not followed while traversing.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "path": {
+          "default": ".",
+          "type": "string",
+          "maxLength": 4096
+        },
+        "mode": {
+          "default": "content",
+          "type": "string",
+          "enum": [
+            "files",
+            "content"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Literal pattern by default; file-name mode uses a case-insensitive path substring."
+        },
+        "regex": {
+          "default": false,
+          "description": "Use ripgrep regex syntax for content mode only.",
+          "type": "boolean"
+        },
+        "glob": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "description": "Optional short recovery label, not a path, search pattern, or secret."
+        },
+        "max_results": {
+          "default": 1000,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        },
+        "timeout_ms": {
+          "default": 12000,
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "pattern"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "symbol_lookup",
+    "title": "Look up a symbol definition",
+    "description": "Find exact symbol definitions by name (optionally container-qualified, e.g. Class.method) in one authorized project. Returns source ranges and imports. Reference/caller completeness is not claimed.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Project id returned by project_register/project_list."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "include_imports": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project",
+        "name"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_image_read",
+    "title": "Read image for native MCP transport",
+    "description": "Read one bounded PNG, JPEG, GIF or WebP as a native MCP image content block. Rejects SVG, protected files, changed files and oversized payloads.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cwd": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "max_bytes": {
+          "default": 4194304,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^vs_[a-f0-9]{24}$"
+        },
+        "session_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_session_close",
+    "title": "Close visual session",
+    "description": "Close or revoke a visual session and clean its owned temporary directory. Idempotent; requires explicit confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "pattern": "^vs_[a-f0-9]{24}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        },
+        "revoke": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id",
+        "generation",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_session_events",
+    "title": "Visual session events",
+    "description": "Read bounded monotonic visual session events after a sequence cursor.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "pattern": "^vs_[a-f0-9]{24}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "since_seq": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "session_id",
+        "generation"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_session_get",
+    "title": "Get visual session",
+    "description": "Return one visual session and optional bounded event history. Session references include a generation and become invalid after restart or worker replacement.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "pattern": "^vs_[a-f0-9]{24}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "include_events": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id",
+        "generation"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_session_list",
+    "title": "List visual sessions",
+    "description": "List owner visual sessions with bounded pagination. Stale, expired and closed sessions remain visible as metadata but expose no target.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "closing",
+            "closed",
+            "revoked",
+            "expired",
+            "stale",
+            "failed"
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "visual_session_open",
+    "title": "Open visual session",
+    "description": "Create a bounded owner-only visual session with explicit target and capability grants. This does not launch a browser or accept physical input.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "browser",
+                "desktop"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "capabilities": {
+          "default": [
+            "observe"
+          ],
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "screenshot",
+              "semantic_interact",
+              "navigate"
+            ]
+          }
+        },
+        "ttl_ms": {
+          "default": 600000,
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 3600000
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "target"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_cancel",
+    "title": "Cancel workflow",
+    "description": "Stop admitting new steps and cancel only jobs owned by this workflow. Idempotent; preserves completed results and evidence. Confirm required.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "pattern": "^wf_[a-f0-9]{32}$"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "workflow_id",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_events",
+    "title": "Workflow events",
+    "description": "Read bounded monotonic workflow events after a sequence cursor. Revalidates current authorization.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "pattern": "^wf_[a-f0-9]{32}$"
+        },
+        "since_seq": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "workflow_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_get",
+    "title": "Get workflow",
+    "description": "Return compact workflow state, step evidence, recent events and recovery requirements. Revalidates current authorization.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "pattern": "^wf_[a-f0-9]{32}$"
+        },
+        "include_events": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "workflow_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_list",
+    "title": "List workflows",
+    "description": "List workflows owned by the authenticated principal with bounded pagination.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "running",
+            "cancelling",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "interrupted"
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_resume",
+    "title": "Resume workflow",
+    "description": "Conservatively resume an interrupted workflow. Refuses uncertain mutating steps until reconciliation; queued jobs are adopted, read-only interrupted steps may restart.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "pattern": "^wf_[a-f0-9]{32}$"
+        }
+      },
+      "required": [
+        "workflow_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_submit",
+    "title": "Submit workflow",
+    "description": "Persist and start a validated owner-only dependency graph. The idempotency key binds to one immutable definition fingerprint.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "definition",
+        "idempotency_key"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "workflow_validate",
+    "title": "Validate workflow",
+    "description": "Validate a versioned dependency graph without persisting or executing it. Owner-only. Reports structural validity separately from execution.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "definition"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]

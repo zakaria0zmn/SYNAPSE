@@ -2,9 +2,9 @@
 
 SYNAPSE connects a supported AI conversation to development tools on your Windows machine. Ask the assistant to investigate a failing test, and it can inspect the existing checkout, make an authorized change, run the project’s tests, and return the results in the same conversation. The project, toolchain, and job records stay on the host; the client receives the results of the tool calls.
 
-This public repo ships a four-tool local lab, not the full Windows gateway.
+Start with the four-tool [local demo](docs/QUICK_START.md), or run the [SYNAPSE gateway](gateway/docs/GATEWAY_SETUP.md) against a development workspace you own. This repo includes the gateway source, Windows helper sources, and the generic hosted adapter. It does not include a live service, credentials, or an existing installation.
 
-[Quick Start](docs/QUICK_START.md) · [How it works](#how-it-works) · [Clients and verification](#clients-and-verification)
+[Gateway setup](gateway/docs/GATEWAY_SETUP.md) · [Windows setup](gateway/docs/WINDOWS_PARITY.md) · [Tool catalog](gateway/docs/TOOL_CATALOG.md) · [Local demo](docs/QUICK_START.md)
 
 ## What makes it different?
 
@@ -24,7 +24,7 @@ This public repo ships a four-tool local lab, not the full Windows gateway.
 
 With an authorized development profile, the assistant can inspect the worktree and read the relevant source before changing anything. After an approved edit, it can run the existing test command, inspect the outcome, and return a short explanation with the relevant output or artifact. If the connection drops during the run, it can check the original job instead of starting it again.
 
-This is an illustrative workflow with fictional project data. The public lab does not expose file edits, arbitrary commands, Git operations, or coding-agent delegation.
+This is an illustrative workflow with fictional project data. Use the development gateway, not the local demo, to reproduce the workflow in your own authorized workspace.
 
 ## How it works
 
@@ -40,10 +40,10 @@ The Windows gateway uses TypeScript, Bun, Hono, and the Model Context Protocol (
 ### Access profiles
 
 - **Lab:** Four deliberately small tools: ping, echo, and reading or incrementing a disposable counter. Start here. It doesn’t grant access to your actual checkout.
-- **Workspace:** The development gateway can grant scoped access to a configured workspace, with a different catalog from owner mode.
-- **Owner:** The private development gateway exposes broader tools under the OS account it runs as. This is not an OS sandbox. Never use owner mode as a first-run or public-demo configuration.
+- **Workspace:** The gateway registers **50 tools** for scoped workspaces. Workspace policy controls writes and command execution.
+- **Owner:** The gateway registers **73 tools** for the owner profile, under the OS account it runs as. This is not an OS sandbox. Never use owner mode as a first-run or public-demo configuration.
 
-Repository access is not machine access. Local coding-agent delegation is an optional, separate capability: the gateway can route an authorized request to a configured CLI. Ordinary file, test, and artifact calls do not require a coding agent.
+The hosted adapter adds five normal entries to the 73 gateway descriptors. [All tool names and client differences](gateway/docs/TOOL_CATALOG.md). Repository access is not machine access. Local coding-agent delegation is an optional, separate capability: the gateway can route an authorized request to a configured CLI. Ordinary file, test, and artifact calls do not require a coding agent.
 
 ## Clients and verification
 
@@ -55,7 +55,7 @@ See [verification notes](docs/VERIFICATION.md) for test scope. The artwork expla
 
 ## Development and artwork
 
-The source excerpts demonstrate diagnostic output, visual-operation policy, and image recognition. Run the offline excerpt tests with Node.js 24 or newer:
+The gateway lives in `gateway/`; run its disposable HTTP lab and catalog check using the [gateway setup](gateway/docs/GATEWAY_SETUP.md). The separate source excerpts demonstrate diagnostic output, visual-operation policy, and image recognition. Run the offline excerpt tests with Node.js 24 or newer:
 
 ```sh
 node --test tests/source-review.test.mjs

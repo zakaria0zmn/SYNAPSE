@@ -1,0 +1,52 @@
+[package]
+name = "synapse-owned-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = { version = "=0.22.1", optional = true }
+png = { version = "=0.18.1", optional = true }
+sha2 = { version = "=0.10.9", optional = true }
+windows = {version = "=0.62.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"]}
+windows-future = {version = "=0.3.2", optional = true}
+
+[features]
+owned-lifecycle = ["owned-fixture", "windows/Win32_Graphics_Dwm"]
+owned-png = ["owned-fixture", "dep:base64", "dep:png", "dep:sha2"]
+# Explicit development builds only. Not part of release packaging.
+owned-fixture = [
+    "dep:windows-future",
+    "windows/Foundation",
+    "windows/Graphics_Capture",
+    "windows/Graphics_DirectX_Direct3D11",
+    "windows/Graphics_Imaging",
+    "windows/Storage_Streams",
+    "windows/Win32_Graphics_Gdi",
+    "windows/Win32_Graphics_Direct3D",
+    "windows/Win32_Graphics_Direct3D11",
+    "windows/Win32_Graphics_Dxgi",
+    "windows/Win32_Graphics_Dxgi_Common",
+    "windows/Win32_System_Com",
+    "windows/Win32_System_Threading",
+    "windows/Win32_System_WinRT_Direct3D11",
+    "windows/Win32_System_WinRT_Graphics_Capture",
+    "windows/Win32_UI_Accessibility",
+    "windows/Win32_UI_HiDpi",
+    # Read-only UIA property support and IsWindowEnabled on the owned HWND.
+    "windows/Win32_System_Ole",
+    "windows/Win32_System_Variant",
+    "windows/Win32_UI_Input_KeyboardAndMouse",
+]
+
+owned-invoke = ["owned-fixture", "windows/Win32_System_LibraryLoader"]
+
+[[bin]]
+name = "synapse-owned-desktop"
+path = "src/main.rs"
+required-features = ["owned-fixture"]
+
+[[bin]]
+name = "synapse-owned-invoke"
+path = "src/bin/synapse-owned-invoke/main.rs"
+required-features = ["owned-invoke"]
