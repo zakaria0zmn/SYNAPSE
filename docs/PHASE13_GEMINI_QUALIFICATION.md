@@ -11,8 +11,8 @@
 
 | Area | Status | Evidence Tier | Key Finding |
 | --- | --- | --- | --- |
-| Supported Gemini image delivery | **Prototype tested** | Automated-tested (NOT live-exposed) | Implemented standalone opt-in `src/visual/signed-preview.ts` (HMAC-SHA256, strict TTL, revocation, `nosniff`, `no-store`, `default-src 'none'`). Live Gemini Web/Android Markdown URL rendering awaits approval for an isolated HTTPS preview route. |
-| Genuine OS-level process isolation | **Prototyped (WSL2)** | Host-verified (read-only) | Baseline `mnt_c=EXPOSED`. Non-root **`unshare --user --map-root-user --net`** (`SUPPORTED`, loopback down) and **`unshare --user --map-root-user --pid --fork --mount`** (`SUPPORTED`) verified without root or Docker. |
+| Supported Gemini image delivery | **Live-disqualified (no inline render)** | **Runtime-qualified** | Mounted isolated synthetic 64×64 PNG signed-preview route (`200 image/png`, `nosniff`, `no-store`, `no-referrer`, `default-src 'none'`). **Gemini Web rendered `![alt](https://...)` as raw Markdown text and made `0` HTTP requests.** Revocation verified (`404`); temp route removed. **Do NOT deploy signed-preview route for consumer Gemini inline rendering.** |
+| Genuine OS-level process isolation | **Boundary-verified (WSL2)** | **Runtime-qualified (disposable)** | Inside `unshare --user --map-root-user --pid --fork --mount --net`: `mount_hide_mnt=PASS`, `fs_mnt_c_blocked=PASS`, `fs_mnt_d_blocked=PASS`, `fs_allowed_readable=PASS`, `net_loopback_blocked=PASS`, `net_egress_blocked=PASS`, `pid_proc_mount=PASS` (`pid_count=3`), `env_bridge_clean=PASS`. |
 | Auth expiry, stale reconnect, `revokeAll` | **PASS** | Automated-tested | `tests/phase13-reliability.test.ts` verified stale `client_id` → `400 invalid_client`, fresh DCR → PKCE `S256`, and `revokeAll()` invalidating both access and refresh tokens. |
 | Interrupted running job & restart recovery | **PASS** | Automated-tested | Completed job persisted with `idemKey` dedup; simulated crash mid-`running` reconciled out of `running`/`queued` cleanly without blind replay. |
 | Execution resource limits vs. financial budgets | **Documented + tested** | Automated-tested (mock agent) | `timeoutMs` clamp (`5,000 ms`), `maxOutputBytes` truncation (`truncated: true`), and `maxConcurrent` are **execution resource limits only** — SYNAPSE does **not** enforce provider token/dollar spend caps. |
@@ -64,7 +64,14 @@
 - `bun test tests/phase13-reliability.test.ts tests/phase12-gemini.test.ts src/auth/service.test.ts tests/visual-sessions.test.ts tests/artifacts.test.ts` → **`84 pass, 0 fail, 510 expect() calls`**
 - `bun scripts/sync-owner-catalog.ts --check` → **`Verified owner catalog: 73 tools.`**
 - `bun run typecheck` → **`tsc --noEmit` exit 0**
-- **WSL2 namespace isolation probe:** baseline `mnt_c=EXPOSED`; `unshare --user --map-root-user --net` **`SUPPORTED`** (loopback down); `unshare --user --map-root-user --pid --fork --mount` **`SUPPORTED`**.
+- **Live isolated signed-preview HTTPS test (synthetic 188 B coral PNG):**
+  - External `GET` returned `HTTP 200`, `image/png`, `nosniff`, `no-store`, `no-referrer`, `default-src 'none'`.
+  - Gemini Web rendered `![Phase 13 Coral PNG](...)` strictly as **raw Markdown plain text** — **0 `<img>` elements** and **0 HTTP fetches** logged from Google/browser (only our verification `curl` hit the server).
+  - Explicit revocation returned `{"revoked":true}` → subsequent `GET` returned `404`; temp Funnel path removed; port `65258` closed (`0` listeners).
+  - **Architectural conclusion:** Do **not** add a public signed-preview HTTPS route to production solely for Gemini consumer inline rendering.
+- **Real WSL2 namespace isolation enforcement (`unshare --user --map-root-user --pid --fork --mount --net`):**
+  - `mount_hide_mnt=PASS`, `fs_mnt_c_blocked=PASS`, `fs_mnt_d_blocked=PASS`, `fs_allowed_readable=PASS`, `net_loopback_blocked=PASS`, `net_egress_blocked=PASS`, `pid_proc_mount=PASS` (`pid_count=3`), `env_bridge_clean=PASS`.
+- **Both persistent deployments remained operational throughout (`HTTP 200`, `lab: false`).**
 - **No paid API credits consumed; no private files exposed; no execution privileges expanded.**
 - **Important distinction:** `timeoutMs`, `maxOutputBytes`, and `maxConcurrent` limit local execution resources only; they do **not** enforce financial/token spending limits on external coding-agent providers.
-- **Remaining approval-gated items:** Exposing an isolated public HTTPS route for live Gemini Web/Android Markdown preview rendering, implementing a production WSL2 `--no-automount` / Win32 Job Object execution wrapper, live external coding-agent runs (`opencode`, `codex`, `agy`), and owner-profile live Gemini tests.
+- **Remaining approval-gated items:** Production WSL2 isolation wrapper for `exec`/`agent_run`, live external coding-agent runs (`opencode`, `codex`, `agy`), and owner-profile live Gemini tests.
