@@ -17,9 +17,11 @@
 | Coding-agent (`agent_run` / `nativeAgents`) qualification | **COMPLETED** | Automated-tested (mock agent) | Scope check, confined `cwd`, stripped `BRIDGE_*` env, `idempotency_key` dedup, conflict error, non-zero exit handling, and `job_cancel` verified in `tests/phase12-gemini.test.ts` |
 | Owner-only tool inventory (23 tools) | **COMPLETED** | Source-verified | Exact 6-module inventory completed; only `pdf_edit_pages` uses `oneOf` (`z.discriminatedUnion`) |
 | Concurrent dual-deployment stability | **COMPLETED** | Runtime-qualified | Both persistent gateways returned HTTP `200` on `/health` concurrently with separate ports, DBs, and Argon2id passphrases |
-| Live `artifact_inspect` text preview on Gemini Web/Android | **PENDING** | Unverified (requires restart/deploy) | Running persistent gateway uses the prior release until updated/restarted with the fix |
-| Workspace-scoped image-read tool (`visual_image_read` parity) | **APPROVAL REQUIRED** | Blocked on explicit approval | Deliberately did **not** expose `visual_image_read` in `workspace` profile without owner authorization |
-| Live paid/external coding-agent runs (OpenCode / Codex / Antigravity) | **APPROVAL REQUIRED** | Blocked on explicit approval | CLIs detected locally (`opencode`, `codex`, `agy`, `gemini`); only deterministic mock agent executed |
+| Live `artifact_inspect` text preview on Gemini Web | **COMPLETED** | **Runtime-qualified** | Redeployed persistent `workspace` gateway (51 tools); stayed authenticated across restart; Gemini Web visibly rendered `[untrusted text preview (96 B, utf-8)]` |
+| Bounded `workspace_image_read` tool + Gemini Web test | **COMPLETED** | **Runtime-qualified (client limitation found)** | Added `workspace_image_read` (reusing `readImageForMcp`; owner catalog unchanged at 73 tools). Gemini Web loaded all 51 tools (`27` Read only + `24` Write/Delete), **but stripped the native MCP `type: "image"` block** and showed `{}` when no `type: "text"` block was present. Added companion `text` block at `content[1]` in `src/visual/image.ts` (`visual-sessions.test.ts` preserved `content[0]` image block). |
+| Windows process isolation options audit | **COMPLETED** | Host-verified | **WSL2 (`Ubuntu`)** and **`icacls.exe`** are available locally; Docker/Podman are not installed. Win32 Job Objects / restricted tokens / WSL2 boundary remain required before expanding coding-agent execution privileges. |
+| Workspace-scoped image-read tool (`workspace_image_read`) | **COMPLETED** | Implemented + automated-tested + runtime-tested | Reuses `readImageForMcp`, caps at `2 MiB` default / `4 MiB` max, requires `workspace`, rejects escapes/SVG/symlinks |
+| Live paid/external coding-agent runs (OpenCode / Codex / Antigravity) | **APPROVAL REQUIRED** | Blocked on explicit approval | Verified CLIs installed locally: `opencode v2.4.2`, `codex-cli 0.172.0`, `agy 1.5.25`; only deterministic mock agent executed to avoid unbounded spend or unsandboxed host access |
 | Owner-only live testing (`pdf_edit_pages`, Git, workflows) | **APPROVAL REQUIRED** | Blocked on explicit approval | Preserved strict `owner` vs. `workspace` profile separation |
 
 ---
@@ -93,7 +95,13 @@ All 22 other owner-only tools compile without `oneOf`, `anyOf`, or `$ref`.
 
 ## 6. Verification Evidence
 
-- `bun test tests/phase12-gemini.test.ts src/auth/service.test.ts` → **`54 pass, 0 fail, 221 expect() calls`**
+- `bun test tests/phase12-gemini.test.ts tests/visual-sessions.test.ts tests/artifacts.test.ts` → **`28 pass, 0 fail, 285 expect() calls`**
+- `bun test tests/phase12-gemini.test.ts src/auth/service.test.ts` → **`54 pass, 0 fail, 228 expect() calls`**
 - `bun test tests/artifacts.test.ts tests/workflow-artifact-recovery.test.ts` → **`23 pass, 0 fail, 389 expect() calls`**
+- `bun scripts/sync-owner-catalog.ts --check` → **`Verified owner catalog: 73 tools.`**
 - `bun run typecheck` → **`tsc --noEmit` exit 0**
+- **Live Gemini Web runtime checks (post-redeployment):**
+  - Connector auto-synced all **51 tools** (`27` Read only + `24` Write/Delete) and stayed authenticated across the gateway restart (no re-auth prompt).
+  - `artifact_inspect` (`preview_bytes: 256`) visibly rendered the UTF-8 text preview inside Gemini Web chat.
+  - `workspace_image_read` returned no inline image in Gemini Web (Gemini Connected Apps strips native MCP `type: "image"` content blocks); companion `text` metadata block added at `content[1]` to avoid empty `{}` responses.
 - **Concurrent dual-gateway runtime check:** Both persistent gateways (`workspace` on Tailscale Funnel and `owner` on ngrok) returned `HTTP 200` (`lab: false`) simultaneously with zero cross-interference.
