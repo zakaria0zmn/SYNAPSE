@@ -1,0 +1,29 @@
+# Recorded verification
+
+These are historical results from the tested private implementation, summarized without account, deployment, or fixture identifiers. They are not a fresh reproduction on the public lab edition or an inventory of every tool.
+
+## Public lab clean run
+
+On Linux with Node.js 24.24.0, a fresh directory with no inherited user configuration initialized the lab, passed diagnostics, negotiated MCP over local stdio, discovered exactly four tools, returned pong, advanced the synthetic counter, and stopped cleanly. Three lab checks and eight separate offline source tests passed. A separate client using the official TypeScript MCP SDK 1.32.3 negotiated stdio, called all four tools, and shut down cleanly. This is not physical Windows or macOS qualification.
+
+## Metadata smoke
+
+After the Phase 06 deployment, a regular ChatGPT tool call reported a fictional file’s size as **39 bytes**. It made one metadata call and did not read the file. The catalog listed **73 gateway tools and five Site entries**. A discovery count is not operational qualification of every entry.
+
+## Windows image and client display
+
+A Windows test window drew a four-color reference. Windows Graphics Capture produced **320 × 180** pixels; all **57,600** matched the reference. The adapter’s byte check and the display check were separate: the owner confirmed that regular ChatGPT actually displayed the four blocks on Windows and Android. A malformed request in an earlier Windows attempt returned no image. The successful check did not explain a different intermittent desktop capture failure. This was an image preview, not screen streaming.
+
+## Isolated browser test
+
+Exactly two disposable Chromium sessions navigated, completed observations, and closed with process and profile cleanup recorded in a sealed Windows diagnostic. It did not qualify interactive browser operation through hosted ChatGPT, a four- or eight-browser workload, or recovery of old cleanup holds.
+
+## Development preview
+
+An isolated read-only OpenCode status adapter was verified as a development preview. Regular ChatGPT status, history, continuation and interruption were not qualified.
+
+## Gemini Web lab
+
+A separate disposable four-tool integration exercised discovery, OAuth sign-in, a ping, echo, counter read and counter increment, and automatic token refresh. A local MCP test of a broader workspace catalog was not a hosted Gemini test. Native image rendering, mobile behavior, and live workspace and owner compatibility were not qualified. Client disconnect did not cause server-side revocation in the recorded test; revoke access at the gateway when ending a hosted test.
+
+[Back to SYNAPSE](../README.md)

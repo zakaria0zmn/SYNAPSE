@@ -1,2 +1,62 @@
 # SYNAPSE
-Connect an AI conversation to local development tools. Includes a restricted MCP lab.
+
+SYNAPSE connects a supported AI conversation to development tools on your Windows machine. Ask the assistant to investigate a failing test, and it can inspect the existing checkout, make an authorized change, run the project’s tests, and return the results in the same conversation. The project, toolchain, and job records stay on the host; the client receives the results of the tool calls.
+
+[Quick Start](docs/QUICK_START.md) · [How it works](#how-it-works) · [Clients and verification](#clients-and-verification)
+
+## What makes it different?
+
+![Three ways to work on the same machine: drive the remote desktop, work in a remote shell or agent session, or call authorized local tools through a SYNAPSE-connected conversation](docs/assets/exhibition/access-modes.png)
+
+| | Who operates the development tools? | Where the result appears |
+| --- | --- | --- |
+| Remote desktop | You operate the remote desktop through a screen, keyboard, and mouse. | The remote desktop |
+| Remote CLI coding agent | You work with a coding agent in its own terminal session. | The coding agent’s session |
+| SYNAPSE | The assistant you’re already chatting with invokes named, authorized tools against an existing checkout. | The same conversation |
+
+## Example: Investigate a failing test
+
+> “Fix the blank-label test. Keep my other edits.”
+
+![Fictional workflow: ask in chat, inspect the local checkout, edit and run the tests, then return the saved job output and check the report artifact](docs/assets/exhibition/case-study.png)
+
+With an authorized development profile, the assistant can inspect the worktree and read the relevant source before changing anything. After an approved edit, it can run the existing test command, inspect the outcome, and return a short explanation with the relevant output or artifact. If the connection drops during the run, it can check the original job instead of starting it again.
+
+This is an illustrative workflow with fictional project data. The public lab does not expose file edits, arbitrary commands, Git operations, or coding-agent delegation.
+
+## How it works
+
+![The hosted adapter and direct MCP paths meet at the Windows gateway](docs/assets/exhibition/section.png)
+
+1. A supported client sends a named tool call with structured arguments.
+2. The gateway validates the request and checks its permissions before selecting a local operation.
+3. The operation runs with the gateway account’s OS permissions; the client receives the result.
+4. For durable jobs, SQLite stores status, attempts, and output. A caller can look up the original job after a lost response. An interrupted job is not proof that an operation had no effects.
+
+The Windows gateway uses TypeScript, Bun, Hono, and the Model Context Protocol (MCP) SDK. A direct MCP client and a hosted adapter are separate integration paths. A hosted adapter can expose a different tool catalog from the gateway, and adding an operation to the gateway does not automatically make it available in a particular chat. [Architecture and trust boundaries](docs/ENGINEERING_NOTES.md)
+
+### Access profiles
+
+- **Lab:** Four deliberately small tools: ping, echo, and reading or incrementing a disposable counter. Start here. It doesn’t grant access to your actual checkout.
+- **Workspace:** The development gateway can grant scoped access to a configured workspace, with a different catalog from owner mode.
+- **Owner:** The private development gateway exposes broader tools under the OS account it runs as. This is not an OS sandbox. Never use owner mode as a first-run or public-demo configuration.
+
+Repository access is not machine access. Local coding-agent delegation is an optional, separate capability: the gateway can route an authorized request to a configured CLI. Ordinary file, test, and artifact calls do not require a coding agent.
+
+## Clients and verification
+
+- **Regular ChatGPT with the Windows gateway:** Historical owner-only smoke tested file metadata and verified that an image preview rendered in the Windows and Android ChatGPT clients. This does not establish arbitrary browser or desktop interaction through ChatGPT.
+- **Gemini Web:** A separate lab test verified discovery, authentication, invocation of four disposable tools, and automatic token refresh. Full workspace and owner profiles, native image previews, and mobile operation are not qualified in Gemini.
+- **Existing coding-agent sessions:** An isolated read-only OpenCode status preview is in development. History, continuation, and interruption through regular ChatGPT are not qualified.
+
+See [verification notes](docs/VERIFICATION.md) for test scope. The artwork explains the system; it is not execution evidence.
+
+## Development and artwork
+
+The source excerpts demonstrate diagnostic output, visual-operation policy, and image recognition. Run the offline excerpt tests with Node.js 24 or newer:
+
+```sh
+node --test tests/source-review.test.mjs
+```
+
+**Design credit: ksxc0.** [Blender sources and render instructions](docs/assets/exhibition/RENDERING.md)
