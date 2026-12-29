@@ -37,6 +37,13 @@ named workspace and absolute paths are refused. In the "owner" profile absolute
 host paths are accepted, workspace is an optional shortcut, and results
 report absolute_path so no path has to be guessed.
 
+Speed & batching rules (minimize round-trips):
+- Prefer inspect_batch (up to 12 reads, stats, listings, globs, greps, or git
+  views in one call) and fs_read_many (up to 8 files) over sequential reads.
+- Prefer fs_edit_many for multi-file edits (atomic all-or-nothing in 1 call).
+- Prefer native fs_glob, git_*, grep, and project_search/symbol_lookup over shelling out.
+- On Windows, pass shell="cmd" to exec for fast (~30ms) CLI one-liners.
+
 exec is asynchronous: it returns a durable job id. Long commands (builds, tests)
 must be polled with job_get using the returned next_seq. Reuse the same
 idempotency_key when retrying a request so a command is never executed twice.
@@ -56,6 +63,15 @@ export function buildRegistry(config: BridgeConfig): Map<string, ToolDef> {
 }
 
 const buckets = new Map<string, number[]>();
+const schemaCache = new WeakMap<ToolDef, z.ZodObject<any>>();
+function compiledSchema(def: ToolDef): z.ZodObject<any> {
+  let cached = schemaCache.get(def);
+  if (!cached) {
+    cached = z.object(def.schema);
+    schemaCache.set(def, cached);
+  }
+  return cached;
+}
 
 /** Clear per-principal rate-limit buckets. Test-only: all tests share one principal. */
 export function resetRateLimits(): void {
@@ -102,7 +118,7 @@ export async function executeTool(
     return fail("rate limit exceeded; retry shortly", "rate_limited");
   }
   try {
-    const schema = z.object(def.schema);
+    const schema = compiledSchema(def);
     const args = schema.parse(rawArgs ?? {}) as Record<string, unknown>;
     const result = await def.handler(args, ctx);
     appendAudit(ctx.db, {

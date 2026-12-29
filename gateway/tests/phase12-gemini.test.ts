@@ -173,10 +173,10 @@ describe("Phase 12 - artifact text preview & image delivery", () => {
     const { config, auth, mcp, tools } = setupWorkspaceFixture();
     expect(tools.has("visual_image_read")).toBe(false);
     expect(tools.has("workspace_image_read")).toBe(true);
-    expect(tools.size).toBe(51);
+    expect(tools.size).toBe(53);
 
     const ownerTools = buildRegistry({ ...config, accessProfile: "owner" });
-    expect(ownerTools.size).toBe(73);
+    expect(ownerTools.size).toBe(75);
     expect(ownerTools.has("workspace_image_read")).toBe(false);
     expect(ownerTools.has("visual_image_read")).toBe(true);
 

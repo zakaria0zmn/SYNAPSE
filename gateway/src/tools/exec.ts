@@ -27,6 +27,7 @@ export const execTools: ToolDef[] = [
       cwd,
       timeout_ms: z.number().int().min(1000).max(900_000).optional().describe("Stop the running job after this long."),
       wait_ms: z.number().int().min(0).max(120_000).default(8000).describe("Block this long for completion before returning."),
+      shell: z.enum(["powershell", "pwsh", "cmd", "bash", "sh"]).optional().describe("Optional shell override. On Windows, use 'cmd' for fast (~30ms) CLI one-liners (git, bun, python, rg) to skip PowerShell startup overhead."),
       idempotency_key: z.string().min(8).max(200).optional().describe("Stable key; a retry with the same key returns the original job."),
     },
     async handler(args, ctx) {
@@ -39,6 +40,7 @@ export const execTools: ToolDef[] = [
         ownerAccess: target.ownerAccess,
         timeoutMs: args.timeout_ms as number | undefined,
         idemKey: args.idempotency_key as string | undefined,
+        meta: args.shell ? { shell: String(args.shell) } : undefined,
       });
       const waited = await ctx.engine.waitFor(job.id, Number(args.wait_ms ?? 8000));
       const page = ctx.engine.output(job.id, 0, 48_000);
@@ -85,6 +87,7 @@ export const execTools: ToolDef[] = [
       commands: z.array(z.string().min(1).max(6000)).min(1).max(8)
         .describe("Independent command texts in request order; jobs may run concurrently."),
       timeout_ms: z.number().int().min(1000).max(900_000).optional(),
+      shell: z.enum(["powershell", "pwsh", "cmd", "bash", "sh"]).optional().describe("Optional shell override for all commands in this batch."),
       idempotency_key: z.string().min(8).max(200).describe("Required stable batch key; retry with the same commands and key."),
     },
     async handler(args, ctx) {
@@ -95,6 +98,7 @@ export const execTools: ToolDef[] = [
         cwd: target.absolute,
         ownerAccess: target.ownerAccess,
         timeoutMs: args.timeout_ms as number | undefined,
+        meta: args.shell ? { shell: String(args.shell) } : undefined,
       }, args.commands as string[], String(args.idempotency_key));
       return ok({
         workspace: target.label,

@@ -57,8 +57,8 @@ assert(eq(workspaceExtras, ["workspace_image_read"]), "Unexpected workspace-only
 assert(owner.actual.every(name => standard.includes(name)), "Hosted catalog missing an owner descriptor");
 const added = standard.filter(name => !owner.registry.has(name));
 const optional = legacy.filter(name => !standard.includes(name));
-assert(lab.actual.length === 4 && workspace.actual.length === 51 && owner.actual.length === 73 &&
-  standard.length === 78 && added.length === 5 && legacy.length === 79 && optional.length === 1,
+assert(lab.actual.length === 4 && workspace.actual.length === 53 && owner.actual.length === 75 &&
+  standard.length === 80 && added.length === 5 && legacy.length === 81 && optional.length === 1,
   "Catalog changed; update the release evidence and counts before claiming parity");
 
 const fmt = (x: readonly string[]) => x.map(name => "\x60" + name + "\x60").join(", ");
@@ -73,10 +73,10 @@ const lines = [
   "| Surface | Descriptors | What the list includes |",
   "| :--- | ---: | :--- |",
   "| Local gateway lab | 4 | Isolated ping, echo, and a synthetic test counter. |",
-  "| Direct MCP: workspace | 51 | Named workspace operations, subject to that workspace’s settings. |",
-  "| Direct MCP: owner | 73 | 50 shared descriptors and 23 owner-only descriptors. Owner runs under the account starting the gateway; this is not OS sandboxing. |",
-  "| Generic hosted adapter | 78 | 73 baked gateway descriptors plus five adapter-specific entries. |",
-  "| Generic hosted adapter (optional legacy exports flag) | 79 | Same catalog plus one additional file-saving descriptor. |",
+  "| Direct MCP: workspace | 53 | Named workspace operations, subject to that workspace’s settings. |",
+  "| Direct MCP: owner | 75 | 52 shared descriptors and 23 owner-only descriptors. Owner runs under the account starting the gateway; this is not OS sandboxing. |",
+  "| Generic hosted adapter | 80 | 75 baked gateway descriptors plus five adapter-specific entries. |",
+  "| Generic hosted adapter (optional legacy exports flag) | 81 | Same catalog plus one additional file-saving descriptor. |",
   "",
   "## Lab",
   "",
@@ -84,7 +84,7 @@ const lines = [
   "",
   "## Direct workspace and owner tools",
   "",
-  "The two profiles share 50 descriptors. Workspace image reads use a separate bounded tool; the owner profile keeps its existing visual tool. Missing credentials, prerequisites, attached devices, or configured coding agents aren’t cured by a descriptor appearing in the list.",
+  "The two profiles share 52 descriptors. Workspace image reads use a separate bounded tool; the owner profile keeps its existing visual tool. Missing credentials, prerequisites, attached devices, or configured coding agents aren’t cured by a descriptor appearing in the list.",
   "",
   "| Token scope / profile | Count | Tool names |",
   "| :--- | ---: | :--- |",

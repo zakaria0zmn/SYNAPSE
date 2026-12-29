@@ -138,13 +138,15 @@ function listTool(): ToolDef {
       const projects = listProjects(ctx.db, Number(args.limit)).filter((project) => projectAuthorized(ctx, project));
       return {
         text: projects.length === 0 ? "No registered projects." : projects.map(projectText).join("\n\n"),
-        structured: projects.map((project) => ({
-          id: project.id, name: project.name, root: project.root,
-          access: projectAccessLabel(project), updated_at: project.updatedAt,
-          metadata_error: project.metadataError,
-          index: project.snapshot?.index,
-          languages: project.snapshot?.languages ?? [],
-        })),
+        structured: {
+          projects: projects.map((project) => ({
+            id: project.id, name: project.name, root: project.root,
+            access: projectAccessLabel(project), updated_at: project.updatedAt,
+            metadata_error: project.metadataError,
+            index: project.snapshot?.index,
+            languages: project.snapshot?.languages ?? [],
+          })),
+        },
       };
     },
   };

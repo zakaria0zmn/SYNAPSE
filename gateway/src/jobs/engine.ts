@@ -459,7 +459,7 @@ export class JobEngine {
 
   /** Submit approved independent commands together, with all jobs and the retry receipt atomic. */
   createExecBatch(
-    base: Omit<CreateJobInput, "command" | "idemKey" | "kind" | "meta" | "label">,
+    base: Omit<CreateJobInput, "command" | "idemKey" | "kind" | "label">,
     commands: string[],
     idempotencyKey: string,
   ): { jobs: Job[]; deduplicated: boolean } {
@@ -468,7 +468,7 @@ export class JobEngine {
     const limits = children.map(child => this.validateCreate(child));
     const sha = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
     const key = "exec_batch:" + sha([base.workspace, idempotencyKey]);
-    const fingerprint = sha([base.cwd, limits, commands]);
+    const fingerprint = base.meta?.shell ? sha([base.cwd, limits, commands, base.meta.shell]) : sha([base.cwd, limits, commands]);
     const submit = this.db.transaction(() => {
       const prior = getKv(this.db, key);
       if (prior !== null) {
@@ -621,9 +621,15 @@ export class JobEngine {
     }
   }
 
+  private effectiveShell(job: Job): "powershell" | "pwsh" | "cmd" | "bash" | "sh" {
+    const requested = job.meta?.shell;
+    if (requested === "cmd" || requested === "pwsh" || requested === "powershell" || requested === "bash" || requested === "sh") return requested;
+    return this.config.exec.shell;
+  }
+
   private buildCommand(job: Job): string[] {
     if (job.kind === "agent") return [];
-    const shell = this.config.exec.shell;
+    const shell = this.effectiveShell(job);
     if (shell === "bash" || shell === "sh") {
       const path = process.platform === "linux" ? linuxShellPath(shell) : undefined;
       if (!path) throw new JobError(`Configured ${shell} is not available at a standard Linux path`, "shell_unavailable");
@@ -851,7 +857,9 @@ export class JobEngine {
         if (!proc.stdin || typeof proc.stdin === "number") throw new JobError("Interactive stdin pipe unavailable", "stdin_closed");
         this.interactive.set(job.id, { sink: proc.stdin, closed: false, busy: false });
       } else if (job.kind !== "agent" && proc.stdin && typeof proc.stdin !== "number") {
-        proc.stdin.write(job.command);
+        if (this.effectiveShell(job) !== "cmd") {
+          proc.stdin.write(job.command);
+        }
         proc.stdin.end();
       }
 

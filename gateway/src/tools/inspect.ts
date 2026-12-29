@@ -8,7 +8,7 @@ import {
   type ToolDef,
 } from "./types.ts";
 import { grepMatches, listDirectory, readTextSlice } from "./core.ts";
-import { gitLogAt, gitRepoAt, gitStatusAt, repository } from "./git-inspect.ts";
+import { gitDiffAt, gitLogAt, gitRepoAt, gitStatusAt, repository } from "./git-inspect.ts";
 
 const MAX_TEXT_BYTES = 64 * 1024;
 const MAX_STRUCTURED_BYTES = 128 * 1024;
@@ -51,11 +51,22 @@ const operations = z.discriminatedUnion("op", [
     max_results: z.number().int().min(1).max(100).default(50),
   }),
   z.object({
+    op: z.literal("glob"),
+    id,
+    path: z.string().default("."),
+    pattern: z.string().min(1).max(300),
+    max_results: z.number().int().min(1).max(200).default(100),
+    include_hidden: z.boolean().default(false),
+  }),
+  z.object({
     op: z.literal("git"),
     id,
     path: z.string().default("."),
-    view: z.enum(["status", "log", "repo"]).default("status"),
+    view: z.enum(["status", "log", "repo", "diff"]).default("status"),
     limit: z.number().int().min(1).max(50).default(20),
+    staged: z.boolean().default(false),
+    files_only: z.boolean().default(false),
+    file: z.string().max(4096).optional(),
   }),
 ]);
 
@@ -156,6 +167,39 @@ async function grepOperation(
   };
 }
 
+async function globOperation(
+  op: Extract<z.infer<typeof operations>, { op: "glob" }>,
+  base: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<OperationResult> {
+  const target = resolveToolTarget(ctx, { ...op, workspace: base.workspace, cwd: base.cwd }, { mustExist: true });
+  const rgArgs = ["rg", "--files", "-g", op.pattern, "--no-follow"];
+  if (op.include_hidden) rgArgs.push("--hidden", "-g", "!.git/**");
+  rgArgs.push(target.absolute);
+  const proc = Bun.spawn(rgArgs, { stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (code !== 0 && code !== 1) {
+    throw new ToolError(`glob failed (exit ${code}): ${stderr.trim().slice(0, 300)}`, "glob_failed");
+  }
+  const rawLines = stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const truncated = rawLines.length > op.max_results;
+  const sliced = rawLines.slice(0, op.max_results);
+  const files = target.ownerAccess
+    ? sliced
+    : sliced.map((abs) => {
+        const prefix = target.root.endsWith("\\") || target.root.endsWith("/") ? target.root : target.root + (process.platform === "win32" ? "\\" : "/");
+        return abs.toLowerCase().startsWith(prefix.toLowerCase()) ? abs.slice(prefix.length) : abs;
+      });
+  return {
+    structured: { id: op.id, ok: true, op: "glob", path: target.display, absolute_path: target.absolute, count: files.length, truncated, files },
+    text: `## [${op.id}] glob ${op.pattern} in ${target.display} (${files.length}${truncated ? "+" : ""} files)\n${files.length ? files.join("\n") : "(no matches)"}`,
+  };
+}
+
 async function gitOperation(op: Extract<z.infer<typeof operations>, { op: "git" }>, base: Record<string, unknown>, ctx: ToolContext, signal: AbortSignal): Promise<OperationResult> {
   const merged = { ...op, workspace: base.workspace, cwd: base.cwd };
   const repo = await repository(merged, ctx, signal);
@@ -172,6 +216,16 @@ async function gitOperation(op: Extract<z.infer<typeof operations>, { op: "git" 
     return {
       structured: { id: op.id, ok: true, op: "git", view: "log", root: repo.root, ...log },
       text: `## [${op.id}] git log ${repo.root} (${log.commits.length} commits)\n${lines.join("\n")}`,
+    };
+  }
+  if (op.view === "diff") {
+    const diff = await gitDiffAt(repo.cwd, { staged: op.staged, files_only: op.files_only, file: op.file, limit: op.limit }, signal);
+    const body = diff.mode === "stat"
+      ? diff.files.map((f) => `${f.path} (+${f.added ?? "?"}/-${f.deleted ?? "?"})`).join("\n")
+      : (diff as { diff?: string }).diff ?? "";
+    return {
+      structured: { id: op.id, ok: true, op: "git", view: "diff", root: repo.root, ...diff },
+      text: `## [${op.id}] git diff ${repo.root} (${diff.files.length} files)\n${body.slice(0, 12_000) || "(no diff)"}`,
     };
   }
   const status = await gitStatusAt(repo.cwd, op.limit, signal);
@@ -194,6 +248,7 @@ async function runOperation(
     case "stat": return statOperation(op, base, ctx);
     case "list": return listOperation(op, base, ctx, signal);
     case "grep": return grepOperation(op, base, ctx, signal);
+    case "glob": return globOperation(op, base, ctx);
     case "git": return gitOperation(op, base, ctx, signal);
   }
 }
@@ -205,7 +260,7 @@ export const inspectTools: ToolDef[] = [
     scope: "read",
     readOnly: true,
     description:
-      "Run up to 12 independent read-only inspections in one call: file reads, metadata, directory listings, content search and local Git status/log/repo views. Each operation has its own id and its own result or error, so one failure does not abort the rest. This tool cannot execute commands or change files. Prefer it over several separate read calls.",
+      "Run up to 12 independent read-only inspections in one call: file reads, metadata, directory listings, glob file discovery, content search, and local Git status/log/repo/diff views. Each operation has its own id and its own result or error, so one failure does not abort the rest. This tool cannot execute commands or change files. Prefer it over several separate read calls.",
     schema: {
       workspace,
       cwd,

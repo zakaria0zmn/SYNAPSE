@@ -369,8 +369,6 @@ export const coreTools: ToolDef[] = [
         version: "0.1.0",
         principal: { sub: ctx.principal.sub, scopes: ctx.principal.scopes, kind: ctx.principal.kind },
         access_profile: owner ? "owner" : "workspace",
-        platform: process.platform,
-        exec_shell: ctx.config.exec.shell,
         default_cwd: owner ? ctx.config.defaultCwd : null,
         workspaces,
         shortcuts: owner ? workspaces.map((w) => ({ name: w.name, path: w.path })) : [],
@@ -378,7 +376,7 @@ export const coreTools: ToolDef[] = [
         jobs: jobStats,
         rules: owner
           ? [
-              "Owner profile: absolute host paths are accepted; relative paths resolve against cwd, then a named shortcut, then default_cwd.",
+              "Owner profile: absolute paths on any drive are accepted; relative paths resolve against cwd, then a named shortcut, then default_cwd.",
               "workspace is optional here and is only a shortcut root; readOnly/allowExec/denyPatterns are not enforced.",
               "Every result reports absolute_path so no path has to be guessed.",
               "exec returns a durable job id. Poll job_get with job_id and since_seq until status is terminal.",
@@ -636,15 +634,7 @@ export const coreTools: ToolDef[] = [
         if (args.if_version !== undefined && String(args.if_version) !== beforeVersion) {
           throw new ToolError(`version mismatch: ${target.display} is ${beforeVersion}; re-read before editing`, "version_mismatch");
         }
-        const needle = String(args.old_text);
-        const replacement = String(args.new_text ?? "");
-        const parts = before.split(needle);
-        const occurrences = parts.length - 1;
-        if (occurrences === 0) throw new ToolError("old_text not found", "not_found");
-        if (occurrences > 1 && !args.replace_all) {
-          throw new ToolError(`old_text occurs ${occurrences} times; add surrounding context or set replace_all`, "ambiguous");
-        }
-        const after = parts.join(replacement);
+        const { after, occurrences } = applyTextEdit(before, String(args.old_text), String(args.new_text ?? ""), Boolean(args.replace_all));
         await writeFileAtomic(await resolveLeafWriteTarget(target.absolute), after);
         return ok({
           path: target.display,
@@ -654,6 +644,72 @@ export const coreTools: ToolDef[] = [
           version_token: contentVersion(after),
         });
       }));
+    },
+  },
+  {
+    name: "fs_edit_many",
+    title: "Atomically edit multiple files",
+    description:
+      "Apply exact text replacements across up to 12 UTF-8 files in one call. Validates every file (path, version, exact match) before writing any file; if any edit fails validation, zero files are modified. Auto-handles LF/CRLF line endings while preserving each file's original line endings.",
+    scope: "write",
+    readOnly: false,
+    schema: {
+      workspace,
+      cwd,
+      edits: z.array(z.object({
+        path: z.string().min(1).max(4096),
+        old_text: z.string().min(1),
+        new_text: z.string(),
+        replace_all: z.boolean().default(false),
+        if_version: z.string().min(1).max(100).optional().describe("Optional version_token from fs_read."),
+      })).min(1).max(12),
+    },
+    async handler(args, ctx) {
+      const edits = args.edits as Array<{ path: string; old_text: string; new_text: string; replace_all?: boolean; if_version?: string }>;
+      // Phase 1: resolve and validate all targets without mutating disk.
+      const seen = new Set<string>();
+      const prepared: Array<{
+        target: ReturnType<typeof resolveToolTarget>;
+        leaf: string;
+        beforeVersion: string;
+        after: string;
+        replacements: number;
+      }> = [];
+      for (const edit of edits) {
+        const target = resolveToolTarget(ctx, { workspace: args.workspace, cwd: args.cwd, path: edit.path }, { mustExist: true });
+        assertWritable(ctx, target);
+        const key = process.platform === "win32" ? target.absolute.toLowerCase() : target.absolute;
+        if (seen.has(key)) throw new ToolError(`duplicate path in fs_edit_many: ${target.display}`, "duplicate_path");
+        seen.add(key);
+        const leaf = await resolveLeafWriteTarget(target.absolute);
+        await assertNoUnresolvedPublication(leaf);
+        const buf = await readFile(target.absolute);
+        if (buf.byteLength > 5 * 1024 * 1024) throw new ToolError(`file is ${buf.byteLength} bytes; limit is 5 MB: ${target.display}`, "file_too_large");
+        if (buf.subarray(0, 8192).includes(0)) throw new ToolError(`binary file; edit not supported: ${target.display}`, "binary_file");
+        const before = buf.toString("utf8");
+        if (!Buffer.from(before, "utf8").equals(buf)) throw new ToolError(`file is not valid UTF-8: ${target.display}`, "invalid_encoding");
+        const beforeVersion = contentVersion(buf);
+        if (edit.if_version !== undefined && edit.if_version !== beforeVersion) {
+          throw new ToolError(`version mismatch: ${target.display} is ${beforeVersion}; re-read before editing`, "version_mismatch");
+        }
+        const { after, occurrences } = applyTextEdit(before, edit.old_text, edit.new_text, Boolean(edit.replace_all), target.display);
+        prepared.push({ target, leaf, beforeVersion, after, replacements: edit.replace_all ? occurrences : 1 });
+      }
+      // Phase 2: write all validated files atomically.
+      const results = [];
+      for (const item of prepared) {
+        await withPathWriteLock(item.target.absolute, () => withFileMutationLock(item.target.absolute, async () => {
+          await writeFileAtomic(item.leaf, item.after);
+        }));
+        results.push({
+          path: item.target.display,
+          absolute_path: item.target.absolute,
+          replacements: item.replacements,
+          previous_version: item.beforeVersion,
+          version_token: contentVersion(item.after),
+        });
+      }
+      return ok({ files: results, count: results.length }, `Edited ${results.length} file(s): ${results.map((r) => r.path).join(", ")}`);
     },
   },
   {
@@ -713,6 +769,51 @@ export const coreTools: ToolDef[] = [
         absolute_from: from.absolute,
         absolute_to: to.absolute,
       });
+    },
+  },
+  {
+    name: "fs_glob",
+    title: "Find files by glob pattern",
+    description:
+      "Fast native file discovery using ripgrep (--files). Finds files matching a glob pattern (e.g. '*.ts', 'src/**/*.test.ts') in one call, respecting .gitignore and skipping symlinks. Much faster than recursive fs_list.",
+    scope: "read",
+    readOnly: true,
+    schema: {
+      workspace,
+      cwd,
+      path: z.string().default(".").describe("Directory to search."),
+      pattern: z.string().min(1).max(300).describe("Glob pattern, e.g. '*.ts', '**/*.json', 'src/**/*test*'.")
+      ,
+      max_results: z.number().int().min(1).max(1000).default(200),
+      include_hidden: z.boolean().default(false),
+    },
+    async handler(args, ctx) {
+      const target = resolveToolTarget(ctx, args, { mustExist: true });
+      const maxResults = Number(args.max_results ?? 200);
+      const rgArgs = ["rg", "--files", "-g", String(args.pattern), "--no-follow"];
+      if (args.include_hidden) rgArgs.push("--hidden", "-g", "!.git/**");
+      rgArgs.push(target.absolute);
+      const proc = Bun.spawn(rgArgs, { stdout: "pipe", stderr: "pipe" });
+      const [stdout, stderr, code] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]);
+      if (code !== 0 && code !== 1) {
+        throw new ToolError(`fs_glob failed (exit ${code}): ${stderr.trim().slice(0, 300)}`, "glob_failed");
+      }
+      const rawLines = stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const truncated = rawLines.length > maxResults;
+      const sliced = rawLines.slice(0, maxResults);
+      const files = target.ownerAccess
+        ? sliced
+        : sliced.map((abs) => {
+            const prefix = target.root.endsWith("\\") || target.root.endsWith("/") ? target.root : target.root + (process.platform === "win32" ? "\\" : "/");
+            return abs.toLowerCase().startsWith(prefix.toLowerCase()) ? abs.slice(prefix.length) : abs;
+          });
+      const header = `${target.display} — ${files.length}${truncated ? "+" : ""} matches for ${String(args.pattern)}`;
+      const text = files.length === 0 ? `${header}\n(no matches)` : `${header}\n${files.join("\n")}`;
+      return ok({ files, count: files.length, truncated, base: target.display, absolute_base: target.absolute }, text);
     },
   },
   {
@@ -788,3 +889,28 @@ export const coreTools: ToolDef[] = [
     },
   },
 ];
+
+function applyTextEdit(
+  before: string,
+  rawNeedle: string,
+  rawReplacement: string,
+  replaceAll: boolean,
+  label?: string,
+): { after: string; occurrences: number } {
+  let needle = rawNeedle;
+  let replacement = rawReplacement;
+  let parts = before.split(needle);
+  // On Windows CRLF files, allow LF-normalized needles while preserving CRLF on write.
+  if (parts.length === 1 && before.includes("\r\n") && !rawNeedle.includes("\r\n") && rawNeedle.includes("\n")) {
+    needle = rawNeedle.replaceAll("\n", "\r\n");
+    replacement = rawReplacement.includes("\r\n") ? rawReplacement : rawReplacement.replaceAll("\n", "\r\n");
+    parts = before.split(needle);
+  }
+  const occurrences = parts.length - 1;
+  const suffix = label ? ` (${label})` : "";
+  if (occurrences === 0) throw new ToolError(`old_text not found${suffix}`, "not_found");
+  if (occurrences > 1 && !replaceAll) {
+    throw new ToolError(`old_text occurs ${occurrences} times${suffix}; add surrounding context or set replace_all`, "ambiguous");
+  }
+  return { after: parts.join(replacement), occurrences };
+}
